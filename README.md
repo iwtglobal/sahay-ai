@@ -1,8 +1,8 @@
-# 🙏 Sahay AI — Government Scheme Discovery Platform
+# RAJSAARTHI AI — Government Scheme Discovery Platform
 
 <div align="center">
 
-![Sahay AI](https://img.shields.io/badge/Sahay_AI-🙏-indigo?style=for-the-badge)
+![RAJSAARTHI AI](https://img.shields.io/badge/RAJSAARTHI_AI-Rajasthan-indigo?style=for-the-badge)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.109-green?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Groq](https://img.shields.io/badge/Groq-Llama_3.3-orange?style=for-the-badge)](https://groq.com/)

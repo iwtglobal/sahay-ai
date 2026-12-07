@@ -75,6 +75,12 @@ class ChatRequest(BaseModel):
         }
 
 
+class SchemeDocumentCard(BaseModel):
+    name: str
+    description: str = ""
+    is_mandatory: bool = True
+
+
 class SchemeCard(BaseModel):
     """Scheme information card embedded in responses."""
 
@@ -84,6 +90,9 @@ class SchemeCard(BaseModel):
     benefit_summary: str
     eligibility_summary: str
     apply_url: Optional[str] = None
+    documents_required: List[SchemeDocumentCard] = Field(default_factory=list)
+    application_process: Optional[str] = None
+    match_score: Optional[float] = None
 
 
 class ChatResponse(BaseModel):
@@ -100,6 +109,8 @@ class ChatResponse(BaseModel):
     suggested_questions: Optional[List[str]] = Field(
         None, description="Follow-up suggestions"
     )
+    user_profile: Optional[dict] = None
+    guide_stage: Optional[str] = None
     timestamp: str = Field(..., description="Response timestamp")
 
 
@@ -129,7 +140,7 @@ class FeedbackRequest(BaseModel):
 @router.post("/", response_model=ChatResponse)
 async def send_message(request: ChatRequest):
     """
-    Send a message to Sahay AI and get a response.
+    Send a message to RAJSAARTHI AI and get a response.
 
     Supports multilingual queries - the AI will detect the language
     and respond in the same language using Groq Llama 3.3.
@@ -165,6 +176,9 @@ async def send_message(request: ChatRequest):
                     benefit_summary=s.get("benefit_summary", ""),
                     eligibility_summary=s.get("eligibility_summary", ""),
                     apply_url=s.get("apply_url"),
+                    documents_required=s.get("documents_required") or [],
+                    application_process=s.get("application_process") or None,
+                    match_score=s.get("match_score"),
                 )
                 for s in result["schemes"][:5]
             ]
@@ -190,6 +204,8 @@ async def send_message(request: ChatRequest):
             confidence=result.get("confidence"),
             schemes=scheme_cards,
             suggested_questions=suggested_questions,
+            user_profile=result.get("user_profile"),
+            guide_stage=result.get("guide_stage"),
             timestamp=datetime.utcnow().isoformat(),
         )
 

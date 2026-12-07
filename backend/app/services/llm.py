@@ -1,5 +1,5 @@
 """
-Sahay AI - LLM Service
+RAJSAARTHI AI - LLM Service
 ========================
 
 Groq API integration for grounded scheme answers.
@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from groq import APIStatusError, Groq
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.core.config import get_settings
+from app.core.config import configured_secret, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +31,12 @@ def _retryable(exc: BaseException) -> bool:
 class LLMService:
     def __init__(self):
         settings = get_settings()
-        self.api_key = settings.groq_api_key
+        self.api_key = configured_secret(settings.groq_api_key)
+        if self.api_key and not self.api_key.startswith("gsk_"):
+            self.api_key = ""
         self.model = settings.groq_chat_model or FALLBACK_MODELS[0]
         self.client = Groq(api_key=self.api_key) if self.api_key else None
+        self.sarvam_key = configured_secret(settings.sarvam_api_key)
 
     def _models_to_try(self) -> List[str]:
         models = [self.model]
@@ -61,34 +64,57 @@ class LLMService:
         messages.append({"role": "user", "content": prompt})
         return self.chat(messages, temperature=temperature, max_tokens=max_tokens)
 
+    def _chat_sarvam(
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+    ) -> str:
+        if not self.sarvam_key:
+            raise RuntimeError("Set GROQ_API_KEY or SARVAM_API_KEY")
+        from sarvamai import SarvamAI
+
+        client = SarvamAI(api_subscription_key=self.sarvam_key)
+        response = client.chat.completions(
+            model="sarvam-105b-conversations",
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            reasoning_effort=None,
+        )
+        return response.choices[0].message.content
+
     def chat(
         self,
         messages: List[Dict[str, str]],
         temperature: float = 0.2,
         max_tokens: int = 700,
     ) -> str:
-        if not self.client:
-            raise RuntimeError("GROQ_API_KEY is not configured")
-
-        last_error: Optional[Exception] = None
-        for model in self._models_to_try():
-            try:
-                response = self.client.chat.completions.create(
-                    model=model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                )
-                if model != self.model:
-                    logger.info("Groq fallback model used: %s", model)
-                return response.choices[0].message.content
-            except APIStatusError as exc:
-                last_error = exc
-                if exc.status_code in {404, 400}:
-                    logger.warning("Groq model %s unavailable (%s). Trying next.", model, exc.status_code)
-                    continue
-                raise
-        raise last_error or RuntimeError("No Groq chat model available")
+        if self.client:
+            last_error: Optional[Exception] = None
+            for model in self._models_to_try():
+                try:
+                    response = self.client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                    )
+                    if model != self.model:
+                        logger.info("Groq fallback model used: %s", model)
+                    return response.choices[0].message.content
+                except APIStatusError as exc:
+                    last_error = exc
+                    if exc.status_code in {404, 400}:
+                        logger.warning(
+                            "Groq model %s unavailable (%s). Trying next.",
+                            model,
+                            exc.status_code,
+                        )
+                        continue
+                    break
+            logger.warning("Groq chat failed: %s", last_error)
+        return self._chat_sarvam(messages, temperature, max_tokens)
 
     def generate_response(
         self,
@@ -106,7 +132,7 @@ class LLMService:
         }
         lang_name = lang_map.get(language, "English")
         system_prompt = (
-            f"You are Sahay, a guide for Indian government schemes. "
+            f"You are RAJSAARTHI AI, a guide for Indian government schemes. "
             f"Answer only from the provided context. Respond in {lang_name}."
         )
         context_text = "\n\n".join(

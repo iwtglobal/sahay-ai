@@ -457,7 +457,7 @@ def ingest_to_chromadb(schemes: list):
 def main():
     """Main ingestion pipeline."""
     logger.info("=" * 60)
-    logger.info("Sahay AI - Scheme Data Ingestion")
+    logger.info("RAJSAARTHI AI - Scheme Data Ingestion")
     logger.info("=" * 60)
     
     # Step 1: Load data

@@ -1,5 +1,5 @@
 """
-Sahay AI - Voice Routes
+RAJSAARTHI AI - Voice Routes
 ========================
 
 API endpoints for speech-to-text and text-to-speech.
@@ -75,12 +75,21 @@ async def transcribe_audio(
 
         voice_service = get_voice_service()
 
-        text = voice_service.transcribe(audio_bytes, language)
+        text = voice_service.transcribe(
+            audio_bytes,
+            language,
+            filename=file.filename,
+            content_type=file.content_type,
+        )
 
         detected_lang = language or "unknown"
 
         return TranscriptionResponse(text=text, language=detected_lang)
 
+    except HTTPException:
+        raise
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         logger.error(f"Transcription error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -162,6 +171,39 @@ async def text_to_speech(text: str = Form(...), language: str = Form("te")):
     except Exception as e:
         logger.error(f"TTS error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/bhashini/status")
+async def bhashini_status():
+    from app.services.bhashini import get_bhashini_service
+
+    return get_bhashini_service().status()
+
+
+@router.post("/bhashini/transcribe")
+async def bhashini_transcribe(
+    file: UploadFile = File(...), language: Optional[str] = Form("hi")
+):
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio file")
+    from app.services.bhashini import get_bhashini_service
+
+    return get_bhashini_service().transcribe(audio_bytes, language or "hi")
+
+
+@router.post("/bhashini/speak")
+async def bhashini_speak(text: str = Form(...), language: str = Form("hi")):
+    from app.services.bhashini import get_bhashini_service
+
+    return get_bhashini_service().synthesize(text, language)
+
+
+@router.get("/status")
+async def voice_status():
+    from app.services.voice import get_voice_service
+
+    return get_voice_service().status()
 
 
 @router.get("/languages")

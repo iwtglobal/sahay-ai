@@ -1,5 +1,5 @@
 """
-Sahay AI - ChromaDB Client
+RAJSAARTHI AI - ChromaDB Client
 ==========================
 
 Local vector database for RAG pipeline.

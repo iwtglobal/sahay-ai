@@ -192,6 +192,11 @@ class HybridRetriever:
         gender = (profile.get("gender") or "").lower()
         if gender and rules.get("gender") == gender:
             score += 0.08
+        state = profile.get("state")
+        if scheme.get("scheme_type") == "state" and (not state or state == "Rajasthan"):
+            score += 0.28
+        if state and "Rajasthan" in (rules.get("states") or []) and state == "Rajasthan":
+            score += 0.12
         return score
 
     def search(

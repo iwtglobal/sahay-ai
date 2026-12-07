@@ -1,5 +1,5 @@
 """
-Sahay AI - Data Ingestion Script
+RAJSAARTHI AI - Data Ingestion Script
 =================================
 
 Standalone script to download and ingest scheme data into ChromaDB.
@@ -33,7 +33,7 @@ async def main():
     )
 
     logger.info("=" * 50)
-    logger.info("Sahay AI - Data Ingestion Pipeline")
+    logger.info("RAJSAARTHI AI - Data Ingestion Pipeline")
     logger.info("=" * 50)
 
     chroma = get_chroma_client()

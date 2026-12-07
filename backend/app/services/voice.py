@@ -1,5 +1,5 @@
 """
-Sahay AI - Voice Service
+RAJSAARTHI AI - Voice Service
 ========================
 
 Speech-to-text and text-to-speech services.
@@ -19,7 +19,7 @@ from groq import Groq
 from tenacity import retry, stop_after_attempt, wait_exponential
 from tenacity.retry import retry_if_exception_type
 
-from app.core.config import get_settings
+from app.core.config import configured_secret, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -53,29 +53,37 @@ class VoiceService:
 
     def __init__(self):
         settings = get_settings()
-        self.sarvam_api_key = settings.sarvam_api_key
+        self.sarvam_api_key = configured_secret(settings.sarvam_api_key)
         self.sarvam_stt_model = settings.sarvam_stt_model
         self.sarvam_tts_model = settings.sarvam_tts_model
         self.sarvam_translate_model = settings.sarvam_translate_model
 
-        self.groq_client = Groq(api_key=settings.groq_api_key)
+        self.groq_api_key = configured_secret(settings.groq_api_key)
+        if self.groq_api_key and not self.groq_api_key.startswith("gsk_"):
+            logger.warning("GROQ_API_KEY does not look like a Groq key; ignoring it for STT")
+            self.groq_api_key = ""
+        self.groq_client = Groq(api_key=self.groq_api_key) if self.groq_api_key else None
         self.groq_whisper_model = settings.groq_whisper_model
+        self._sarvam_usable = bool(self.sarvam_api_key)
+        self._groq_usable = bool(self.groq_client)
 
         self._init_sarvam()
 
     def _init_sarvam(self):
         """Initialize Sarvam client if API key is available."""
         self.sarvam_client = None
-        if self.sarvam_api_key:
-            try:
-                from sarvamai import SarvamAI
+        if not self.sarvam_api_key:
+            self._sarvam_usable = False
+            return
+        try:
+            from sarvamai import SarvamAI
 
-                self.sarvam_client = SarvamAI(api_subscription_key=self.sarvam_api_key)
-                logger.info("Sarvam AI client initialized")
-            except ImportError:
-                logger.warning("sarvamai package not installed. Using HTTP fallback.")
-            except Exception as e:
-                logger.warning(f"Failed to initialize Sarvam client: {e}")
+            self.sarvam_client = SarvamAI(api_subscription_key=self.sarvam_api_key)
+            logger.info("Sarvam AI client initialized")
+        except ImportError:
+            logger.warning("sarvamai package not installed. Using HTTP fallback.")
+        except Exception as e:
+            logger.warning(f"Failed to initialize Sarvam client: {e}")
 
     def _map_language(self, lang_code: Optional[str]) -> str:
         """Map language code to Sarvam format."""
@@ -106,8 +114,47 @@ class VoiceService:
             return False
         return base in INDIAN_LANGUAGES
 
+    def _auth_failed(self, exc: Exception) -> bool:
+        text = str(exc).lower()
+        return any(
+            token in text
+            for token in (
+                "401",
+                "403",
+                "invalid_api_key",
+                "invalid api key",
+                "authentication",
+                "unauthorized",
+                "forbidden",
+            )
+        )
+
+    def status(self) -> dict:
+        return {
+            "sarvam": self._sarvam_usable,
+            "groq": self._groq_usable,
+            "cloud": self._sarvam_usable or self._groq_usable,
+        }
+
+    def _audio_upload(self, filename: Optional[str], content_type: Optional[str]) -> tuple:
+        name = (filename or "audio.webm").replace("\\", "/").split("/")[-1] or "audio.webm"
+        media = (content_type or "").split(";")[0].strip().lower()
+        if "mp4" in media or name.endswith(".m4a") or name.endswith(".mp4"):
+            return (name if "." in name else "audio.m4a", media or "audio/mp4")
+        if "ogg" in media or name.endswith(".ogg"):
+            return (name if "." in name else "audio.ogg", media or "audio/ogg")
+        if "wav" in media or name.endswith(".wav"):
+            return (name if "." in name else "audio.wav", media or "audio/wav")
+        if not name.endswith(".webm"):
+            name = "audio.webm"
+        return (name, media or "audio/webm")
+
     def transcribe_sarvam(
-        self, audio_bytes: bytes, language_code: str = "unknown"
+        self,
+        audio_bytes: bytes,
+        language_code: str = "unknown",
+        filename: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> str:
         """
         Transcribe audio using Sarvam AI saarika.
@@ -118,8 +165,9 @@ class VoiceService:
         if self.sarvam_client is None:
             raise RuntimeError("Sarvam client not initialized")
 
+        upload_name, _media = self._audio_upload(filename, content_type)
         audio_io = io.BytesIO(audio_bytes)
-        audio_io.name = "audio.webm"
+        audio_io.name = upload_name
 
         response = self.sarvam_client.speech_to_text.transcribe(
             file=audio_io, model=self.sarvam_stt_model, language_code=language_code
@@ -130,7 +178,11 @@ class VoiceService:
         return str(response)
 
     def transcribe_sarvam_http(
-        self, audio_bytes: bytes, language_code: str = "unknown"
+        self,
+        audio_bytes: bytes,
+        language_code: str = "unknown",
+        filename: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> str:
         """
         Transcribe audio using Sarvam AI HTTP API (fallback if SDK fails).
@@ -142,7 +194,8 @@ class VoiceService:
         )
         def _call():
             with httpx.Client(timeout=30.0) as client:
-                files = {"file": ("audio.webm", audio_bytes, "audio/webm")}
+                upload_name, media = self._audio_upload(filename, content_type)
+                files = {"file": (upload_name, audio_bytes, media)}
                 data = {"model": self.sarvam_stt_model, "language_code": language_code}
                 headers = {"api-subscription-key": self.sarvam_api_key}
 
@@ -159,7 +212,11 @@ class VoiceService:
         return result.get("transcript", "")
 
     def transcribe_groq(
-        self, audio_bytes: bytes, language: Optional[str] = None
+        self,
+        audio_bytes: bytes,
+        language: Optional[str] = None,
+        filename: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> str:
         """
         Transcribe audio using Groq Whisper.
@@ -167,8 +224,11 @@ class VoiceService:
         Faster but less accurate for Indian languages.
         Best for English.
         """
+        if not self.groq_client:
+            raise RuntimeError("GROQ_API_KEY is not configured")
+        upload_name, _media = self._audio_upload(filename, content_type)
         audio_file = io.BytesIO(audio_bytes)
-        audio_file.name = "audio.webm"
+        audio_file.name = upload_name
 
         normalized_language = self._normalize_base_language(language)
         # Whisper expects language codes like "en"; avoid sending unsupported/locale values.
@@ -191,7 +251,11 @@ class VoiceService:
         return getattr(result, "text", str(result))
 
     def transcribe(
-        self, audio_bytes: bytes, language_code: Optional[str] = None
+        self,
+        audio_bytes: bytes,
+        language_code: Optional[str] = None,
+        filename: Optional[str] = None,
+        content_type: Optional[str] = None,
     ) -> str:
         """
         Transcribe audio to text.
@@ -209,16 +273,39 @@ class VoiceService:
         lang = self._map_language(language_code)
         base_lang = self._normalize_base_language(language_code)
 
-        if self._is_indian_language(language_code):
+        if self._sarvam_usable and self._is_indian_language(language_code):
             try:
                 if self.sarvam_client:
-                    return self.transcribe_sarvam(audio_bytes, lang)
-                return self.transcribe_sarvam_http(audio_bytes, lang)
+                    return self.transcribe_sarvam(
+                        audio_bytes, lang, filename=filename, content_type=content_type
+                    )
+                if self.sarvam_api_key:
+                    return self.transcribe_sarvam_http(
+                        audio_bytes, lang, filename=filename, content_type=content_type
+                    )
             except Exception as e:
-                logger.warning(f"Sarvam STT failed: {e}, falling back to Groq")
-                return self.transcribe_groq(audio_bytes, base_lang)
-        else:
-            return self.transcribe_groq(audio_bytes, base_lang)
+                if self._auth_failed(e):
+                    self._sarvam_usable = False
+                    logger.warning("Sarvam STT rejected the API key")
+                else:
+                    logger.warning(f"Sarvam STT failed: {e}, falling back to Groq")
+
+        if self._groq_usable:
+            try:
+                return self.transcribe_groq(
+                    audio_bytes, base_lang, filename=filename, content_type=content_type
+                )
+            except Exception as e:
+                if self._auth_failed(e):
+                    self._groq_usable = False
+                    logger.warning("Groq STT rejected the API key")
+                else:
+                    logger.warning(f"Groq STT failed: {e}")
+
+        raise RuntimeError(
+            "Cloud speech is unavailable. Use This phone, or set a valid "
+            "SARVAM_API_KEY or GROQ_API_KEY."
+        )
 
     def text_to_speech(
         self,

@@ -9,8 +9,16 @@ eligibility rules. Extra PDF/Chroma chunks are treated as supplements only.
 from __future__ import annotations
 
 import copy
+import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+KNOWLEDGE_DIR = Path(__file__).resolve().parent
+EXTRA_CATALOG_FILES = (
+    KNOWLEDGE_DIR / "rajasthan_curated.json",
+    KNOWLEDGE_DIR / "rajasthan_jansoochna.json",
+)
 
 SCHEME_CATALOG: List[Dict[str, Any]] = [
     {
@@ -836,7 +844,7 @@ SCHEME_CATALOG: List[Dict[str, Any]] = [
         "category": "Social Welfare",
         "scheme_type": "central",
         "ministry": "Ministry of Electronics and Information Technology",
-        "description": "Official Government of India catalogue that lists thousands of central and state schemes with eligibility filters. Use it to confirm details after a Sahay recommendation.",
+        "description": "Official Government of India catalogue that lists thousands of central and state schemes with eligibility filters. Use it to confirm details after a RAJSAARTHI AI recommendation.",
         "benefits": "Searchable official scheme pages, eligibility checks, and links to the implementing ministry or state portal.",
         "benefit_amount": "Not a benefit scheme itself",
         "eligibility_summary": "Open to everyone as a discovery portal.",
@@ -875,10 +883,31 @@ def _with_search_blob(scheme: Dict[str, Any]) -> Dict[str, Any]:
     return record
 
 
+def _extra_records() -> List[Dict[str, Any]]:
+    records: List[Dict[str, Any]] = []
+    seen = {scheme["id"] for scheme in SCHEME_CATALOG}
+    for path in EXTRA_CATALOG_FILES:
+        if not path.exists():
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        for item in payload:
+            scheme_id = item.get("id")
+            if not scheme_id or scheme_id in seen:
+                continue
+            seen.add(scheme_id)
+            records.append(item)
+    return records
+
+
 @lru_cache(maxsize=1)
 def load_catalog() -> List[Dict[str, Any]]:
-    """Return a deep-copied catalog with search blobs attached."""
-    return [_with_search_blob(scheme) for scheme in SCHEME_CATALOG]
+    """Return central + Rajasthan records with search blobs attached."""
+    combined = list(SCHEME_CATALOG) + _extra_records()
+    return [_with_search_blob(scheme) for scheme in combined]
+
+
+def reload_catalog() -> None:
+    load_catalog.cache_clear()
 
 
 def list_schemes(
@@ -1002,6 +1031,92 @@ def match_eligibility(scheme: Dict[str, Any], profile: Dict[str, Any]) -> Dict[s
         "matched_criteria": matched,
         "missing_criteria": missing,
     }
+
+
+def fit_score(scheme: Dict[str, Any], profile: Dict[str, Any]) -> float:
+    """Score only the rules the citizen has already answered."""
+    rules = scheme.get("eligibility") or {}
+    matched = 0
+    missed = 0
+    occupation = (profile.get("occupation") or "").lower()
+    occupations = [item.lower() for item in rules.get("occupations") or []]
+    if occupations and occupation:
+        if occupation in occupations:
+            matched += 1
+        else:
+            missed += 1
+    age = profile.get("age")
+    if age is not None and rules.get("age_min") is not None:
+        matched += int(age >= rules["age_min"])
+        missed += int(age < rules["age_min"])
+    if age is not None and rules.get("age_max") is not None:
+        matched += int(age <= rules["age_max"])
+        missed += int(age > rules["age_max"])
+    income = profile.get("income")
+    if income is not None and rules.get("income_max") is not None:
+        matched += int(income <= rules["income_max"])
+        missed += int(income > rules["income_max"])
+    gender = (profile.get("gender") or "").lower()
+    if gender and rules.get("gender"):
+        matched += int(gender == rules["gender"])
+        missed += int(gender != rules["gender"])
+    if rules.get("is_bpl"):
+        matched += int(bool(profile.get("is_bpl")))
+        missed += int(not profile.get("is_bpl"))
+    state = profile.get("state")
+    if state and rules.get("states"):
+        matched += int(state in rules["states"])
+        missed += int(state not in rules["states"])
+    score = 0.45 if matched + missed == 0 else matched / (matched + missed)
+    if (
+        missed == 0
+        and scheme.get("scheme_type") == "state"
+        and (not state or state == "Rajasthan")
+        and not (occupations and not occupation)
+        and not (rules.get("gender") and not gender)
+    ):
+        score += 0.35
+    return min(score, 1.5)
+
+
+def rank_matching_schemes(profile: Dict[str, Any], limit: int = 6) -> List[Dict[str, Any]]:
+    """Rank curated schemes with Rajasthan state records first. Skip thin directory listings."""
+    occupation = (profile.get("occupation") or "").lower()
+    ranked: List[Dict[str, Any]] = []
+    for scheme in load_catalog():
+        if str(scheme.get("id") or "").startswith("raj-js-"):
+            continue
+        rules = scheme.get("eligibility") or {}
+        occupations = [item.lower() for item in rules.get("occupations") or []]
+        if occupation and occupations and occupation not in occupations:
+            continue
+        scored = match_eligibility(scheme, profile)
+        score = fit_score(scheme, profile)
+        if score <= 0.5:
+            continue
+        ranked.append(
+            {
+                "scheme": scheme,
+                "match_score": round(score, 3),
+                "matched_criteria": scored["matched_criteria"],
+                "missing_criteria": scored["missing_criteria"],
+            }
+        )
+    state_hits = [item for item in ranked if item["scheme"].get("scheme_type") == "state"]
+    other_hits = [item for item in ranked if item["scheme"].get("scheme_type") != "state"]
+    state_hits.sort(key=lambda item: item["match_score"], reverse=True)
+    other_hits.sort(key=lambda item: item["match_score"], reverse=True)
+    mixed = state_hits[:3] + other_hits[:3]
+    seen = {item["scheme"]["id"] for item in mixed}
+    if len(mixed) < limit:
+        for item in other_hits + state_hits:
+            scheme_id = item["scheme"]["id"]
+            if scheme_id not in seen:
+                mixed.append(item)
+                seen.add(scheme_id)
+            if len(mixed) >= limit:
+                break
+    return mixed[:limit]
 
 
 def catalog_stats() -> Dict[str, Any]:

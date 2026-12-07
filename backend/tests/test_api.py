@@ -44,10 +44,22 @@ def test_chat_returns_pm_kisan_for_named_query():
 def test_eligibility_ranks_farmer_schemes():
     response = client.post(
         "/api/v1/schemes/eligibility",
-        json={"occupation": "farmer", "has_land": True, "age": 40},
+        json={
+            "full_name": "Sohan Soni",
+            "mobile": "9876543210",
+            "occupation": "farmer",
+            "has_land": True,
+            "age": 40,
+            "state": "Rajasthan",
+            "income": 180000,
+        },
     )
     assert response.status_code == 200
     payload = response.json()
     top = payload["schemes"][0]
-    assert top["scheme"]["id"] in {"pm-kisan", "pmfby", "kcc", "pmksy"}
+    assert top["scheme"]["id"] == "raj-mksn"
+    ids = {item["scheme"]["id"] for item in payload["schemes"]}
+    assert ids & {"pm-kisan", "pmfby", "kcc", "pmksy"}
     assert top["match_score"] >= 0.5
+    assert top["scheme"]["apply_url"].startswith("http")
+    assert isinstance(top["scheme"]["documents_required"], list)

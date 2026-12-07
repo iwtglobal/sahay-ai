@@ -1,10 +1,53 @@
-// API client for Sahay AI backend
+// API client for RAJSAARTHI AI backend
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL
+    ? "/api/v1"
+    : "http://localhost:8000/api/v1");
+
+export const AUTH_TOKEN_KEY = "sahay_token";
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+export function setAuthToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+  else localStorage.removeItem(AUTH_TOKEN_KEY);
+}
 
 interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
+}
+
+type ApiErrorBody = {
+  detail?: unknown;
+  error?: unknown;
+  message?: unknown;
+};
+
+function errorMessage(error: ApiErrorBody) {
+  const { detail } = error;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail.map((item) => {
+      if (item && typeof item === "object" && "msg" in item) {
+        return String((item as { msg: unknown }).msg);
+      }
+      return String(item);
+    });
+    if (parts.length) return parts.join(", ");
+  }
+  if (typeof error.message === "string" && error.message.trim()) {
+    return error.message;
+  }
+  if (typeof error.error === "string" && error.error.trim()) {
+    return error.error;
+  }
+  return "An error occurred";
 }
 
 async function fetchAPI<T>(
@@ -29,19 +72,27 @@ async function fetchAPI<T>(
     }
   }
 
+  const headers: Record<string, string> = {
+    ...(fetchOptions.headers as Record<string, string> | undefined),
+  };
+  if (!headers["Content-Type"] && !(fetchOptions.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  const token = getAuthToken();
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
     ...fetchOptions,
-    headers: {
-      "Content-Type": "application/json",
-      ...fetchOptions.headers,
-    },
+    headers,
   });
 
   if (!response.ok) {
     const error = await response
       .json()
       .catch(() => ({ detail: "An error occurred" }));
-    throw new Error(error.detail || `HTTP ${response.status}`);
+    throw new Error(errorMessage(error) || `HTTP ${response.status}`);
   }
 
   return response.json();
@@ -237,4 +288,157 @@ export async function synthesizeSpeech(text: string, language: string) {
 
 export async function getVoiceLanguages() {
   return fetchAPI("/voice/languages");
+}
+
+export async function requestOtp(mobile: string) {
+  return fetchAPI<{
+    success: boolean;
+    mobile: string;
+    otp?: string;
+    delivery: string;
+    expires_at: string;
+    message: string;
+  }>("/users/otp/request", {
+    method: "POST",
+    body: JSON.stringify({ mobile }),
+  });
+}
+
+export async function verifyOtp(mobile: string, otp: string) {
+  return fetchAPI<{
+    success: boolean;
+    created: boolean;
+    access_token: string;
+    user: import("@/types").CitizenUser;
+  }>("/users/otp/verify", {
+    method: "POST",
+    body: JSON.stringify({ mobile, otp }),
+  });
+}
+
+export async function getCurrentUser() {
+  return fetchAPI<{
+    success: boolean;
+    user: import("@/types").CitizenUser;
+    kyc: import("@/types").KycRecord[];
+    documents: import("@/types").CitizenDocument[];
+  }>("/users/me");
+}
+
+export async function updateProfile(payload: Record<string, unknown>) {
+  return fetchAPI<{ success: boolean; user: import("@/types").CitizenUser }>(
+    "/users/profile",
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export async function verifyAadhaar(aadhaarNumber: string, consent: boolean) {
+  return fetchAPI<{
+    success: boolean;
+    user: import("@/types").CitizenUser;
+    kyc: import("@/types").KycRecord;
+  }>("/users/kyc/aadhaar", {
+    method: "POST",
+    body: JSON.stringify({ aadhaar_number: aadhaarNumber, consent }),
+  });
+}
+
+export async function verifyJanaadhaar(janaadhaarId: string, consent: boolean) {
+  return fetchAPI<{
+    success: boolean;
+    user: import("@/types").CitizenUser;
+    kyc: import("@/types").KycRecord;
+  }>("/users/kyc/janaadhaar", {
+    method: "POST",
+    body: JSON.stringify({ janaadhaar_id: janaadhaarId, consent }),
+  });
+}
+
+export async function uploadCitizenDocument(file: File, docType: string) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("doc_type", docType);
+  const url = `${API_BASE_URL}/users/documents`;
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(url, { method: "POST", body: formData, headers });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Upload failed" }));
+    throw new Error(errorMessage(error));
+  }
+  return response.json();
+}
+
+export async function saveOnboardingEligibility(payload: Record<string, unknown>) {
+  return fetchAPI<{
+    success: boolean;
+    user: import("@/types").CitizenUser;
+    eligibility: import("@/types").EligibilityCheckResponse;
+  }>("/users/onboarding/eligibility", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function completeOnboarding() {
+  return fetchAPI<{ success: boolean; user: import("@/types").CitizenUser }>(
+    "/users/onboarding/complete",
+    { method: "POST" },
+  );
+}
+
+export async function saveWizard(payload: {
+  screen: string;
+  elig_step?: number;
+  profile?: Record<string, unknown>;
+  elig_form?: Record<string, unknown>;
+  language?: string;
+  furthest?: string;
+}) {
+  return fetchAPI<{ success: boolean; user: import("@/types").CitizenUser }>(
+    "/users/wizard",
+    { method: "PUT", body: JSON.stringify(payload) },
+  );
+}
+
+export async function trackActivity(payload: {
+  kind: "search" | "chat" | "application" | "wizard";
+  title: string;
+  detail?: string;
+  ref?: string;
+}) {
+  if (!getAuthToken()) return null;
+  try {
+    return await fetchAPI("/users/activity", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function getDashboard() {
+  return fetchAPI<{
+    success: boolean;
+    user: import("@/types").CitizenUser;
+    kyc: import("@/types").KycRecord[];
+    documents: import("@/types").CitizenDocument[];
+    eligibility: { result: import("@/types").EligibilityCheckResponse; created_at: string } | null;
+    activity: import("@/types").ActivityEvent[];
+    counts: { search: number; chat: number; application: number; wizard: number };
+  }>("/users/dashboard");
+}
+
+export async function getBhashiniStatus() {
+  return fetchAPI<{ provider: string; mode: string; note?: string }>(
+    "/voice/bhashini/status",
+  );
+}
+
+export async function getVoiceStatus() {
+  return fetchAPI<{ sarvam: boolean; groq: boolean; cloud: boolean }>(
+    "/voice/status",
+  );
 }

@@ -24,6 +24,9 @@ build/
 .DS_Store
 Thumbs.db
 
+# Local process files
+.run/
+
 # Logs
 logs/
 *.log
@@ -35,6 +38,9 @@ data/vector_db/
 backend/data/chromadb/
 backend/data/chromadb_backup*/
 backend/data/uploads/
+backend/data/kyc_uploads/
+backend/data/users.db
+backend/data/test_users.db
 
 # Next.js
 .next/

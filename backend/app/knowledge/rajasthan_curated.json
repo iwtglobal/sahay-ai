@@ -1,0 +1,219 @@
+[
+  {
+    "id": "raj-ekal-nari",
+    "name": "Mukhyamantri Ekal Nari Samman Pension",
+    "full_name": "Mukhyamantri Ekal Nari Samman Pension Yojana",
+    "name_hindi": "मुख्यमंत्री एकल नारी सम्मान पेंशन",
+    "aliases": ["ekal nari", "widow pension rajasthan", "single woman pension", "parityakta"],
+    "category": "Social Welfare",
+    "scheme_type": "state",
+    "ministry": "Social Justice and Empowerment Department, Rajasthan",
+    "description": "Monthly pension for widow, divorced, or abandoned women who live in Rajasthan.",
+    "benefits": "Rs. 1,300 to Rs. 1,450 per month by Direct Benefit Transfer. Confirm the current slab on RajSSP / Jan Soochna.",
+    "benefit_amount": "Rs. 1,300-1,450 per month",
+    "eligibility_summary": "Widow, divorced, or abandoned woman, age 18 or above, family income at most Rs. 48,000 a year, permanent resident of Rajasthan.",
+    "eligibility": {
+      "gender": "female",
+      "age_min": 18,
+      "income_max": 48000,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Jan Aadhaar", "description": "Rajasthan family identity", "is_mandatory": true},
+      {"name": "Aadhaar Card", "description": "Identity", "is_mandatory": true},
+      {"name": "Death or divorce papers", "description": "Husband death certificate or divorce / abandonment proof", "is_mandatory": true},
+      {"name": "Income certificate", "description": "Family income", "is_mandatory": true},
+      {"name": "Bank account", "description": "Jan Aadhaar linked", "is_mandatory": true}
+    ],
+    "application_process": "Apply through RajSSP / e-Mitra / Jan Soochna. The chat does not submit the application.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": "sje.rajasthan.gov.in",
+    "tags": ["rajasthan", "widow", "pension", "women", "social security"],
+    "last_updated": "2026-12-07",
+    "source": "RajSaarthi catalogue + SJE / Jan Soochna"
+  },
+  {
+    "id": "raj-palanhar",
+    "name": "Palanhar Yojana",
+    "full_name": "Palanhar Yojana (orphan and vulnerable child support)",
+    "name_hindi": "पालनहार योजना",
+    "aliases": ["palanhaar", "palanhar", "orphan child rajasthan", "foster care rajasthan"],
+    "category": "Women & Child",
+    "scheme_type": "state",
+    "ministry": "Social Justice and Empowerment Department, Rajasthan",
+    "description": "Monthly support for a relative or caregiver looking after an eligible child in Rajasthan.",
+    "benefits": "About Rs. 1,500 a month for ages 0-5 and Rs. 2,500 a month plus Rs. 2,000 a year for ages 6-18. Confirm current rates on Jan Soochna.",
+    "benefit_amount": "Rs. 1,500-2,500 per month",
+    "eligibility_summary": "Child aged 0-18 in an eligible category (orphan, imprisoned parents, widow/divorced mother, and related cases). Palanhar family income at most Rs. 1,20,000. Anganwadi or school enrolment required.",
+    "eligibility": {
+      "income_max": 120000,
+      "age_max": 18,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Child and Palanhar Aadhaar / Jan Aadhaar", "description": "Identity", "is_mandatory": true},
+      {"name": "Death or disability certificate", "description": "As applicable", "is_mandatory": true},
+      {"name": "Income proof", "description": "Palanhar household", "is_mandatory": true},
+      {"name": "School or Anganwadi proof", "description": "Enrolment", "is_mandatory": true},
+      {"name": "Bank account", "description": "For DBT", "is_mandatory": true}
+    ],
+    "application_process": "Apply at the Social Justice office, e-Mitra, or through Jan Soochna Palanhar services. Track status on the same portal.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "child", "orphan", "palanhar"],
+    "last_updated": "2026-12-07",
+    "source": "RajSaarthi catalogue + Jan Soochna Palanhar listing"
+  },
+  {
+    "id": "raj-sahyog-uphar",
+    "name": "Sahyog / Uphar Yojana",
+    "full_name": "Sahyog Uphar Yojana (girl marriage assistance)",
+    "name_hindi": "सहयोग / उपहार योजना",
+    "aliases": ["sahyog yojana", "uphar yojana", "marriage assistance rajasthan", "bpl girl marriage"],
+    "category": "Women & Child",
+    "scheme_type": "state",
+    "ministry": "Social Justice and Empowerment Department, Rajasthan",
+    "description": "One-time assistance for marriage of eligible girls from BPL / Astha / Antyodaya families in Rajasthan.",
+    "benefits": "About Rs. 20,000 generally, Rs. 30,000 if 10th pass, Rs. 40,000 if graduate. Confirm the current amount on the official portal.",
+    "benefit_amount": "Rs. 20,000-40,000 one-time",
+    "eligibility_summary": "Girl aged 18 or above at marriage, family holds BPL / Astha / Antyodaya, assistance for the first two girls of the family.",
+    "eligibility": {
+      "gender": "female",
+      "age_min": 18,
+      "is_bpl": true,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "BPL / Astha / Antyodaya card", "description": "Family category", "is_mandatory": true},
+      {"name": "Age proof of the girl", "description": "18 years or above", "is_mandatory": true},
+      {"name": "Marriage invitation or certificate", "description": "Marriage proof", "is_mandatory": true},
+      {"name": "Caste certificate", "description": "If applicable", "is_mandatory": false},
+      {"name": "Aadhaar / Jan Aadhaar and bank account", "description": "DBT", "is_mandatory": true}
+    ],
+    "application_process": "Apply through the Social Justice department, e-Mitra, or Jan Soochna before or as notified around the marriage.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "marriage", "bpl", "girl"],
+    "last_updated": "2026-12-07",
+    "source": "RajSaarthi catalogue"
+  },
+  {
+    "id": "raj-postmatric-scst",
+    "name": "Post-Matric Scholarship (SC/ST, Rajasthan)",
+    "full_name": "Post-Matric Scholarship for SC/ST students of Rajasthan",
+    "name_hindi": "राजस्थान पोस्ट मैट्रिक छात्रवृत्ति (अनुसूचित जाति / जनजाति)",
+    "aliases": ["post matric scholarship rajasthan", "sc st scholarship rajasthan", "sje scholarship"],
+    "category": "Education",
+    "scheme_type": "state",
+    "ministry": "Social Justice and Empowerment Department, Rajasthan",
+    "description": "Fee reimbursement and maintenance allowance for SC/ST students of Rajasthan from class 11 onward.",
+    "benefits": "Tuition / compulsory fees plus maintenance allowance for day scholars and hostellers, as notified.",
+    "benefit_amount": "Fees plus maintenance allowance",
+    "eligibility_summary": "SC or ST student of Rajasthan, class 11 or above in a recognised institution, family income at most Rs. 2,50,000. Should not already receive a similar scholarship.",
+    "eligibility": {
+      "occupations": ["student"],
+      "income_max": 250000,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Jan Aadhaar and Aadhaar", "description": "Identity", "is_mandatory": true},
+      {"name": "Caste certificate", "description": "SC or ST", "is_mandatory": true},
+      {"name": "Income certificate", "description": "Family income", "is_mandatory": true},
+      {"name": "Domicile", "description": "Rajasthan residence", "is_mandatory": true},
+      {"name": "Marksheet and fee receipt", "description": "Institute", "is_mandatory": true},
+      {"name": "Student bank account", "description": "Aadhaar linked", "is_mandatory": true}
+    ],
+    "application_process": "Apply on the Rajasthan scholarship / SJE portal. Status is also listed under Social Justice Scholarship on Jan Soochna.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "scholarship", "student", "sc", "st"],
+    "last_updated": "2026-12-07",
+    "source": "RajSaarthi catalogue + Jan Soochna Social Justice Scholarship"
+  },
+  {
+    "id": "raj-mksn",
+    "name": "Mukhyamantri Kisan Samman Nidhi",
+    "full_name": "Mukhyamantri Kisan Samman Nidhi Yojana",
+    "name_hindi": "मुख्यमंत्री किसान सम्मान निधि",
+    "aliases": ["mksn", "mukhyamantri kisan samman", "rajasthan kisan samman", "cm kisan rajasthan"],
+    "category": "Agriculture",
+    "scheme_type": "state",
+    "ministry": "Co-operative Department of Rajasthan",
+    "description": "Rajasthan state farmer income-support scheme listed on Jan Soochna alongside PM-KISAN status services.",
+    "benefits": "State farmer support as notified. Confirm the current instalment and status on Jan Soochna (Mukhyamantri Kisan Samman Nidhi Yojana Status).",
+    "benefit_amount": "As notified by the Government of Rajasthan",
+    "eligibility_summary": "Landholding farmers of Rajasthan. Confirm land and exclusion rules on the official status service.",
+    "eligibility": {
+      "occupations": ["farmer"],
+      "has_land": true,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Aadhaar / Jan Aadhaar", "description": "Identity", "is_mandatory": true},
+      {"name": "Land records", "description": "Cultivable land in Rajasthan", "is_mandatory": true},
+      {"name": "Bank account", "description": "DBT", "is_mandatory": true}
+    ],
+    "application_process": "Check status and updates on Jan Soochna under Mukhyamantri Kisan Samman Nidhi. Village officials and e-Mitra can help with corrections.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "farmer", "kisan", "dbt"],
+    "last_updated": "2026-12-07",
+    "source": "Jan Soochna GetSchemes (scheme listing)"
+  },
+  {
+    "id": "raj-ayushman-arogya",
+    "name": "Mukhyamantri Ayushman Arogya Yojana",
+    "full_name": "Mukhyamantri Ayushman Arogya Yojana (Rajasthan)",
+    "name_hindi": "मुख्यमंत्री आयुष्मान आरोग्य योजना",
+    "aliases": ["chiranjeevi", "mukhyamantri ayushman arogya", "rajasthan health insurance", "nirogi rajasthan"],
+    "category": "Health",
+    "scheme_type": "state",
+    "ministry": "Medical, Health and Family Welfare Department, Rajasthan",
+    "description": "Rajasthan health cover listed on Jan Soochna as Mukhyamantri Ayushman Arogya Yojana.",
+    "benefits": "Cashless treatment in empaneled hospitals as notified by the state. Confirm the current cover on the official / Jan Soochna page.",
+    "benefit_amount": "As notified",
+    "eligibility_summary": "Rajasthan resident families as notified. Carry Jan Aadhaar / Ayushman card at empaneled hospitals.",
+    "eligibility": {
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Jan Aadhaar or Ayushman card", "description": "Eligibility card", "is_mandatory": true},
+      {"name": "Aadhaar Card", "description": "Identity", "is_mandatory": true}
+    ],
+    "application_process": "Enrolment and hospital empanelment follow state health department and Jan Soochna listings. This chat does not issue cards.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "health", "insurance", "ayushman"],
+    "last_updated": "2026-12-07",
+    "source": "Jan Soochna GetSchemes"
+  },
+  {
+    "id": "raj-ssp",
+    "name": "Social Security Pension (Rajasthan)",
+    "full_name": "Rajasthan Social Security Pension",
+    "name_hindi": "राजस्थान सामाजिक सुरक्षा पेंशन",
+    "aliases": ["rajssp", "old age pension rajasthan", "social security pension rajasthan"],
+    "category": "Social Welfare",
+    "scheme_type": "state",
+    "ministry": "Social Justice and Empowerment Department, Rajasthan",
+    "description": "State social security pensions (old age and related) with beneficiary and application status on Jan Soochna.",
+    "benefits": "Monthly pension as notified for the applicable pension type. Verify the current amount on RajSSP / Jan Soochna.",
+    "benefit_amount": "As notified",
+    "eligibility_summary": "Rajasthan resident meeting the notified age, income, and category rules for the pension type. Status services are on Jan Soochna.",
+    "eligibility": {
+      "age_min": 55,
+      "states": ["Rajasthan"]
+    },
+    "documents_required": [
+      {"name": "Jan Aadhaar and Aadhaar", "description": "Identity", "is_mandatory": true},
+      {"name": "Age and income proof", "description": "As notified", "is_mandatory": true},
+      {"name": "Bank account", "description": "DBT", "is_mandatory": true}
+    ],
+    "application_process": "Apply through RajSSP, e-Mitra, or Jan Soochna pension services. Track unverified or cancelled pensioner lists on the portal.",
+    "apply_url": "https://jansoochna.rajasthan.gov.in/information/schemes",
+    "helpline": null,
+    "tags": ["rajasthan", "pension", "old age", "social security"],
+    "last_updated": "2026-12-07",
+    "source": "Jan Soochna pension listings"
+  }
+]

@@ -1,5 +1,5 @@
 """
-Sahay AI - Embedder Service
+RAJSAARTHI AI - Embedder Service
 ===========================
 
 Optional document embedder for admin PDF ingestion only.

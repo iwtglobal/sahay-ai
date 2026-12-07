@@ -1,1 +1,1 @@
-"""Scripts module for Sahay AI."""
+"""Scripts module for RAJSAARTHI AI."""

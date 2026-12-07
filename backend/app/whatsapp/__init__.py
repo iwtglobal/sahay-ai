@@ -1,5 +1,5 @@
 """
-Sahay AI - WhatsApp Package
+RAJSAARTHI AI - WhatsApp Package
 ===========================
 
 WhatsApp Business API integration.

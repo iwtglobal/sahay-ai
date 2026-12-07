@@ -1,5 +1,5 @@
 """
-Sahay AI - WhatsApp Client
+RAJSAARTHI AI - WhatsApp Client
 ===========================
 
 Meta WhatsApp Business API client wrapper.
@@ -172,7 +172,7 @@ class WhatsAppClient:
                     "text": body
                 },
                 "footer": {
-                    "text": "Sahay AI - Government Scheme Assistant"
+                    "text": "RAJSAARTHI AI - Government Scheme Assistant"
                 },
                 "action": {
                     "buttons": buttons

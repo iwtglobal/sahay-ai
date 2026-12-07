@@ -1,5 +1,5 @@
 """
-Sahay AI - Document Ingester
+RAJSAARTHI AI - Document Ingester
 =============================
 
 Ingest documents into ChromaDB with embeddings.

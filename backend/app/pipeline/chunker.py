@@ -1,5 +1,5 @@
 """
-Sahay AI - Document Chunker
+RAJSAARTHI AI - Document Chunker
 ============================
 
 Split documents into chunks for RAG pipeline.

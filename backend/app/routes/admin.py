@@ -38,8 +38,11 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "data")
 SCHEMES_DIR = os.path.join(DATA_DIR, "schemes")
 UPLOADS_DIR = os.path.join(DATA_DIR, "uploads")
 
-for dir_path in [DATA_DIR, SCHEMES_DIR, UPLOADS_DIR]:
-    os.makedirs(dir_path, exist_ok=True)
+try:
+    for dir_path in [DATA_DIR, SCHEMES_DIR, UPLOADS_DIR]:
+        os.makedirs(dir_path, exist_ok=True)
+except OSError:
+    pass
 
 # Max upload size: 10MB
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024
@@ -298,6 +301,29 @@ async def get_analytics():
             top_languages={},
             top_categories={},
         )
+
+
+@router.post("/sync/rajasthan")
+async def sync_rajasthan_schemes():
+    """Pull Jan Soochna listings into the local Rajasthan catalog."""
+    try:
+        import runpy
+        from pathlib import Path
+
+        from app.knowledge.catalog import load_catalog, reload_catalog
+        from app.rag.hybrid_retriever import reset_retriever
+
+        sync_path = Path(__file__).resolve().parents[2] / "scripts" / "sync_jansoochna.py"
+        summary = runpy.run_path(str(sync_path))["build"]()
+        reload_catalog()
+        reset_retriever()
+        catalog = load_catalog()
+        summary["catalog_total"] = len(catalog)
+        summary["rajasthan"] = sum(1 for item in catalog if item.get("scheme_type") == "state")
+        return {"success": True, **summary}
+    except Exception as exc:
+        logger.error("Rajasthan sync failed: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Jan Soochna sync failed: {exc}") from exc
 
 
 @router.post("/reindex", dependencies=[Depends(require_admin)])

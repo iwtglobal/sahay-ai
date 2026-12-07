@@ -1,5 +1,5 @@
 """
-Sahay AI - Services Package
+RAJSAARTHI AI - Services Package
 ============================
 
 Lazy imports — import directly from the submodule you need:

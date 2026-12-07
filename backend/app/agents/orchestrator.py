@@ -15,12 +15,110 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.core.config import get_settings
+from app.knowledge.catalog import rank_matching_schemes
 from app.rag.hybrid_retriever import get_retriever
-from app.rag.query_parser import parse_query
+from app.rag.query_parser import fill_from_prompt, parse_query
 from app.services.llm import get_llm_service
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+PROFILE_KEYS = (
+    "age",
+    "income",
+    "occupation",
+    "state",
+    "district",
+    "language",
+    "dialect",
+    "full_name",
+    "mobile",
+    "has_land",
+    "occupation_note",
+    "notes",
+    "gender",
+    "is_bpl",
+)
+
+NEXT_QUESTION = {
+    "en": {
+        "name": "What is your full name?",
+        "mobile": "What is your 10-digit mobile number?",
+        "age": "How old are you?",
+        "income": "What is your yearly household income, in rupees?",
+        "occupation": "What work do you do? For example, farmer, student, or shopkeeper.",
+        "location": "Which district are you in? Jaipur, Jodhpur, Udaipur, or another place in Rajasthan is fine.",
+    },
+    "hi": {
+        "name": "आपका पूरा नाम क्या है?",
+        "mobile": "आपका दस अंकों का मोबाइल नंबर क्या है?",
+        "age": "आपकी उम्र कितनी है?",
+        "income": "आपके घर की सालाना आय कितने रुपये है?",
+        "occupation": "आप क्या काम करते हैं? जैसे किसान, छात्र, या दुकानदार।",
+        "location": "आप किस जिले में रहते हैं? जयपुर, जोधपुर, उदयपुर, या राजस्थान की कोई और जगह बताएं।",
+    },
+}
+
+EXAMPLE_ANSWER = {
+    "en": {
+        "name": "My name is Sohan Soni",
+        "mobile": "My mobile is 9876543210",
+        "age": "I am 40 years old",
+        "income": "My income is 150000",
+        "occupation": "I am a farmer",
+        "location": "I live in Jaipur",
+    },
+    "hi": {
+        "name": "मेरा नाम सोहन सोनी है",
+        "mobile": "मेरा मोबाइल 9876543210 है",
+        "age": "मेरी उम्र 40 साल है",
+        "income": "मेरी आय 150000 है",
+        "occupation": "मैं किसान हूँ",
+        "location": "मैं जयपुर में रहता हूँ",
+    },
+}
+
+HANDOFF_LINE = {
+    "en": (
+        "Submit the application at an e-Mitra kiosk or on the official portal. "
+        "This chat does not sign you in to e-Mitra or SSO."
+    ),
+    "hi": (
+        "आवेदन ई-मित्र केंद्र या आधिकारिक पोर्टल पर जमा करें। "
+        "यह चैट ई-मित्र या एसएसओ में साइन इन नहीं करता।"
+    ),
+}
+
+
+def next_missing(profile: Dict[str, Any]) -> Optional[str]:
+    if not str(profile.get("full_name") or "").strip():
+        return "name"
+    if not str(profile.get("mobile") or "").strip():
+        return "mobile"
+    if profile.get("age") in (None, ""):
+        return "age"
+    if profile.get("income") in (None, ""):
+        return "income"
+    if not profile.get("occupation"):
+        return "occupation"
+    if not (profile.get("state") or profile.get("district")):
+        return "location"
+    return None
+
+
+def guide_stage_for(profile: Dict[str, Any], intent: str) -> str:
+    if next_missing(profile):
+        return "collect_profile"
+    if intent == "application_help":
+        return "handoff"
+    if intent == "document_query":
+        return "application_checklist"
+    return "match_schemes"
+
+
+def _reply_language(language: str) -> str:
+    return "hi" if language == "hi" else "en"
+
 
 LANGUAGE_NAMES = {
     "en": "English",
@@ -44,6 +142,8 @@ class ConversationMemory:
             lambda: {
                 "messages": [],
                 "user_profile": {},
+                "guide_stage": "discover",
+                "last_asked": None,
                 "language": "en",
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "last_activity": datetime.now(timezone.utc).isoformat(),
@@ -73,6 +173,12 @@ class ConversationMemory:
 
     def update_user_profile(self, session_id: str, profile: dict):
         self._sessions[session_id]["user_profile"].update(profile)
+
+    def set_guide_stage(self, session_id: str, stage: str):
+        self._sessions[session_id]["guide_stage"] = stage
+
+    def set_last_asked(self, session_id: str, field: Optional[str]):
+        self._sessions[session_id]["last_asked"] = field
 
     def set_language(self, session_id: str, language: str):
         self._sessions[session_id]["language"] = language
@@ -139,7 +245,7 @@ class AgentOrchestrator:
 
     def _system_prompt(self, language: str) -> str:
         language_name = LANGUAGE_NAMES.get(language, "English")
-        return f"""You are Sahay, a public-scheme guide for Indian citizens.
+        return f"""You are RAJSAARTHI AI, a public-scheme guide for Indian citizens.
 
 Rules:
 - Use ONLY the scheme records in the user message. Do not invent amounts, dates, deadlines, or eligibility rules.
@@ -173,7 +279,7 @@ Rules:
         history_text = ""
         if history:
             history_text = "Recent conversation:\n" + "\n".join(
-                f"{'User' if m['role'] == 'user' else 'Sahay'}: {m['content']}"
+                f"{'User' if m['role'] == 'user' else 'RAJSAARTHI AI'}: {m['content']}"
                 for m in history[-4:]
             )
 
@@ -249,10 +355,20 @@ Write the answer now."""
             session_id = f"session_{datetime.now(timezone.utc).timestamp()}"
 
         try:
-            if user_profile:
-                self.memory.update_user_profile(session_id, user_profile)
-            self.memory.add_message(session_id, "user", query)
-            self.memory.set_language(session_id, language)
+            session = self.memory.get_history(session_id) or {}
+            stored = session.get("user_profile") or {}
+            last_asked = session.get("last_asked")
+            incoming = {
+                key: value
+                for key, value in (user_profile or {}).items()
+                if value not in (None, "")
+            }
+            merged_profile = {**stored, **incoming}
+            for key in ("age", "income"):
+                value = merged_profile.get(key)
+                if isinstance(value, str) and str(value).isdigit():
+                    merged_profile[key] = int(value)
+            merged_profile["language"] = language
 
             search_query = query
             if language != "en":
@@ -264,24 +380,100 @@ Write the answer now."""
                     logger.warning("Query translation skipped: %s", exc)
                     search_query = query
 
-            intent_info = parse_query(search_query, user_profile)
+            fact_keys = (
+                "age",
+                "income",
+                "occupation",
+                "state",
+                "district",
+                "full_name",
+                "mobile",
+                "has_land",
+                "occupation_note",
+            )
+
+            def absorb(source: Optional[Dict[str, Any]]) -> None:
+                if not source:
+                    return
+                for key in fact_keys:
+                    value = source.get(key)
+                    if value not in (None, ""):
+                        merged_profile[key] = value
+
+            for message in session.get("messages") or []:
+                if message.get("role") == "user":
+                    absorb(fill_from_prompt(message.get("content") or "", None))
+            absorb(fill_from_prompt(query, last_asked))
+            if search_query != query:
+                absorb(fill_from_prompt(search_query, last_asked))
+
+            notes = [merged_profile.get("notes") or "", query.strip()]
+            merged_profile["notes"] = " | ".join(part for part in notes if part)[-800:]
+
+            intent_info = parse_query(search_query, merged_profile)
+            if query != search_query:
+                original = parse_query(query, merged_profile)
+                absorb(original)
+                if original.get("intent") and original.get("intent") != "greeting":
+                    intent_info["intent"] = original["intent"]
+                    intent_info["scheme_ids"] = original.get("scheme_ids") or intent_info.get("scheme_ids")
+            absorb(intent_info)
+
+            missing = next_missing(merged_profile)
+            stage = guide_stage_for(merged_profile, intent_info.get("intent") or "")
+            self.memory.update_user_profile(session_id, merged_profile)
+            self.memory.set_guide_stage(session_id, stage)
+            self.memory.set_last_asked(session_id, missing)
+            try:
+                from app.db.users import upsert_citizen_profile
+
+                upsert_citizen_profile(merged_profile)
+            except Exception as exc:
+                logger.warning("Citizen profile save skipped: %s", exc)
+            self.memory.add_message(session_id, "user", query)
+            self.memory.set_language(session_id, language)
             hits: List[Dict[str, Any]] = []
-            if intent_info.get("intent") != "greeting":
+            if stage == "collect_profile" and intent_info.get("scheme_ids"):
                 hits = self.retriever.search(
-                    search_query, top_k=5, user_profile=user_profile
+                    search_query, top_k=3, user_profile=merged_profile
+                )
+            elif stage != "collect_profile":
+                named = (
+                    self._named_hits(intent_info.get("scheme_ids") or [])
+                    if stage in {"application_checklist", "handoff"}
+                    else []
+                )
+                hits = named or self._ranked_hits(merged_profile) or self.retriever.search(
+                    search_query, top_k=4, user_profile=merged_profile
                 )
 
-            context_texts = [
-                self._format_scheme_record(doc, index + 1) for index, doc in enumerate(hits)
-            ]
-            response = await self.generate_response(
-                query=query,
-                context=context_texts,
-                session_id=session_id,
-                intent_info=intent_info,
-                user_profile=user_profile or {},
-                hits=hits,
-            )
+            if stage == "collect_profile":
+                response = self._collect_reply(language, missing or "age", merged_profile, hits, intent_info)
+                suggestions = [EXAMPLE_ANSWER[_reply_language(language)][missing or "age"]]
+            elif stage in {"application_checklist", "handoff"}:
+                response = self._checklist_reply(language, hits, stage)
+                suggestions = self._generate_suggestions(
+                    intent_info,
+                    [self._scheme_card(doc) for doc in hits[:1]],
+                    language,
+                )
+            else:
+                context_texts = [
+                    self._format_scheme_record(doc, index + 1) for index, doc in enumerate(hits)
+                ]
+                response = await self.generate_response(
+                    query=query,
+                    context=context_texts,
+                    session_id=session_id,
+                    intent_info=intent_info,
+                    user_profile=merged_profile,
+                    hits=hits,
+                )
+                suggestions = self._generate_suggestions(
+                    intent_info,
+                    [self._scheme_card(doc) for doc in hits[:1]],
+                    language,
+                )
 
             self.memory.add_message(
                 session_id,
@@ -295,31 +487,24 @@ Write the answer now."""
 
             schemes = []
             seen = set()
-            for doc in hits[:4]:
+            for doc in hits[:6]:
                 meta = doc.get("metadata") or {}
                 scheme_id = meta.get("scheme_id") or doc.get("id")
                 if not scheme_id or scheme_id in seen:
                     continue
                 seen.add(scheme_id)
-                schemes.append(
-                    {
-                        "id": scheme_id,
-                        "name": meta.get("scheme_name") or "",
-                        "category": meta.get("category") or "",
-                        "benefit_summary": meta.get("benefit_summary") or "",
-                        "eligibility_summary": meta.get("eligibility_summary") or "",
-                        "apply_url": meta.get("apply_url"),
-                    }
-                )
+                schemes.append(self._scheme_card(doc))
 
             return {
                 "response": response,
                 "intent": intent_info.get("intent"),
                 "confidence": intent_info.get("confidence"),
                 "schemes": schemes,
-                "suggested_questions": self._generate_suggestions(intent_info, schemes),
+                "suggested_questions": suggestions,
                 "session_id": session_id,
                 "retrieval_count": len(hits),
+                "user_profile": merged_profile,
+                "guide_stage": stage,
             }
         except Exception as exc:
             logger.error("Query processing error: %s", exc, exc_info=True)
@@ -336,9 +521,146 @@ Write the answer now."""
                 "session_id": session_id,
             }
 
-    def _generate_suggestions(self, intent_info: Dict, schemes: List[Dict]) -> List[str]:
+    def _scheme_card(self, doc: Dict[str, Any]) -> Dict[str, Any]:
+        from app.knowledge.catalog import get_scheme
+
+        meta = doc.get("metadata") or {}
+        scheme_id = meta.get("scheme_id") or doc.get("id") or ""
+        record = doc.get("scheme") or get_scheme(str(scheme_id)) or {}
+        return {
+            "id": str(scheme_id),
+            "name": meta.get("scheme_name") or record.get("name") or "",
+            "category": meta.get("category") or record.get("category") or "",
+            "benefit_summary": meta.get("benefit_summary") or record.get("benefit_amount") or record.get("benefits") or "",
+            "eligibility_summary": meta.get("eligibility_summary") or record.get("eligibility_summary") or "",
+            "apply_url": meta.get("apply_url") or record.get("apply_url"),
+            "documents_required": record.get("documents_required") or [],
+            "application_process": record.get("application_process") or "",
+            "match_score": doc.get("match_score"),
+        }
+
+    def _named_hits(self, scheme_ids: List[str]) -> List[Dict[str, Any]]:
+        from app.knowledge.catalog import get_scheme
+
+        hits: List[Dict[str, Any]] = []
+        for scheme_id in scheme_ids:
+            scheme = get_scheme(scheme_id)
+            if not scheme:
+                continue
+            hits.append(
+                {
+                    "id": scheme["id"],
+                    "scheme": scheme,
+                    "match_score": 1.0,
+                    "metadata": {
+                        "scheme_id": scheme["id"],
+                        "scheme_name": scheme.get("name") or "",
+                        "category": scheme.get("category") or "",
+                        "benefit_summary": scheme.get("benefit_amount") or scheme.get("benefits") or "",
+                        "eligibility_summary": scheme.get("eligibility_summary") or "",
+                        "apply_url": scheme.get("apply_url"),
+                    },
+                }
+            )
+        return hits
+
+    def _ranked_hits(self, profile: Dict[str, Any]) -> List[Dict[str, Any]]:
+        ranked: List[Dict[str, Any]] = []
+        for item in rank_matching_schemes(profile, limit=6):
+            scheme = item["scheme"]
+            ranked.append(
+                {
+                    "id": scheme["id"],
+                    "scheme": scheme,
+                    "match_score": item["match_score"],
+                    "metadata": {
+                        "scheme_id": scheme["id"],
+                        "scheme_name": scheme.get("name") or "",
+                        "category": scheme.get("category") or "",
+                        "benefit_summary": scheme.get("benefit_amount") or scheme.get("benefits") or "",
+                        "eligibility_summary": scheme.get("eligibility_summary") or "",
+                        "apply_url": scheme.get("apply_url"),
+                    },
+                }
+            )
+        return ranked
+
+    def _collect_reply(
+        self,
+        language: str,
+        missing: str,
+        profile: Dict[str, Any],
+        hits: List[Dict[str, Any]],
+        intent_info: Dict[str, Any],
+    ) -> str:
+        lang = _reply_language(language)
+        question = NEXT_QUESTION[lang][missing]
+        known: List[str] = []
+        if profile.get("full_name"):
+            known.append(str(profile["full_name"]))
+        if profile.get("mobile"):
+            mobile = str(profile["mobile"])
+            known.append(mobile[-4:].rjust(len(mobile), "•") if len(mobile) >= 4 else mobile)
+        if profile.get("age") not in (None, ""):
+            known.append(f"{profile['age']}" + (" साल" if lang == "hi" else " years"))
+        if profile.get("occupation"):
+            known.append(str(profile.get("occupation_note") or profile["occupation"]))
+        if profile.get("income") not in (None, ""):
+            known.append(f"₹{profile['income']}")
+        place = profile.get("district") or profile.get("state")
+        if place:
+            known.append(str(place))
+        recap = ", ".join(known)
+        if hits:
+            body = self._template_response("", hits, intent_info.get("intent") or "")
+            return f"{body}\n\n{question}"
+        if lang == "hi":
+            if recap:
+                return f"समझ गया: {recap}। {question}"
+            return question
+        if recap:
+            return f"I have this: {recap}. {question}"
+        return question
+
+    def _checklist_reply(self, language: str, hits: List[Dict[str, Any]], stage: str) -> str:
+        lang = _reply_language(language)
+        card = self._scheme_card(hits[0]) if hits else {}
+        name = card.get("name") or "this scheme"
+        docs = card.get("documents_required") or []
+        names = [item.get("name") for item in docs if item.get("name")]
+        doc_line = ", ".join(names) if names else ""
+        if lang == "hi":
+            lines = [f"{name} के लिए कागज़ साथ रखें।"]
+            if doc_line:
+                lines.append(doc_line + "।")
+            if card.get("application_process"):
+                lines.append(card["application_process"])
+        else:
+            lines = [f"Carry these papers for {name}."]
+            if doc_line:
+                lines.append(doc_line + ".")
+            if card.get("application_process"):
+                lines.append(card["application_process"])
+        if card.get("apply_url"):
+            lines.append(card["apply_url"])
+        if stage == "handoff":
+            lines.append(HANDOFF_LINE[lang])
+            url = (settings.emitra_handoff_url or "").strip()
+            if url:
+                lines.append(url)
+        return "\n".join(lines)
+
+    def _generate_suggestions(
+        self, intent_info: Dict, schemes: List[Dict], language: str = "en"
+    ) -> List[str]:
         if schemes:
             name = schemes[0].get("name") or "this scheme"
+            if _reply_language(language) == "hi":
+                return [
+                    f"{name} के लिए कौन से कागज़ चाहिए?",
+                    f"{name} के लिए आवेदन कैसे करें?",
+                    "और कौन सी योजना मिल सकती है?",
+                ]
             return [
                 f"What documents are needed for {name}?",
                 f"How do I apply for {name}?",

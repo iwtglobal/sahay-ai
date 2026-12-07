@@ -2,14 +2,57 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowUp, CircleNotch } from "@phosphor-icons/react";
-import { ChatMessage, ChatResponse, SchemeCard } from "@/types";
-import { sendMessage as sendChatMessage } from "@/lib/api";
+import Image from "next/image";
+import { ChatMessage, ChatResponse, SchemeCard, SchemeDocument, UserProfile } from "@/types";
+import { sendMessage as sendChatMessage, trackActivity } from "@/lib/api";
+import { useLanguage } from "./LanguageProvider";
+import { chatCopy } from "@/lib/chatCopy";
 import { VoiceInputButton, synthesizeSpeech } from "./VoiceInput";
-import { LanguageSelector } from "./LanguageSelector";
+import { LanguageSelector, LANGUAGES } from "./LanguageSelector";
 
 interface Message extends ChatMessage {
   schemes?: SchemeCard[];
   suggestedQuestions?: string[];
+}
+
+const DIALECTS = [
+  { id: "hi", label: "Hindi" },
+  { id: "marwari", label: "Marwari" },
+  { id: "mewari", label: "Mewari" },
+  { id: "dhundhari", label: "Dhundhari" },
+  { id: "harauti", label: "Harauti" },
+  { id: "shekhawati", label: "Shekhawati" },
+  { id: "bagri", label: "Bagri" },
+  { id: "wagdi", label: "Wagdi" },
+  { id: "mewati", label: "Mewati" },
+] as const;
+
+const WORK_HI: Record<string, string> = {
+  farmer: "किसान",
+  student: "छात्र",
+  "self-employed": "दुकानदार",
+  unemployed: "बेरोजगार",
+  employee: "नौकरी",
+};
+
+function profileBits(profile: UserProfile, hindi: boolean) {
+  const work = profile.occupation
+    ? hindi
+      ? WORK_HI[profile.occupation] || profile.occupation
+      : profile.occupation
+    : "";
+  const mobile = profile.mobile
+    ? `••••${String(profile.mobile).slice(-4)}`
+    : "";
+  return [
+    profile.full_name || "",
+    mobile,
+    profile.age ? (hindi ? `उम्र ${profile.age}` : `Age ${profile.age}`) : "",
+    profile.income ? (hindi ? `आय ₹${profile.income}` : `Income ₹${profile.income}`) : "",
+    work,
+    profile.has_land ? (hindi ? "जमीन" : "land") : "",
+    profile.district || profile.state || "",
+  ].filter(Boolean);
 }
 
 function dedupeSchemes(schemes: SchemeCard[]) {
@@ -42,7 +85,7 @@ function renderMessageContent(content: string) {
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-4 decoration-[var(--amber)]"
+            className="underline underline-offset-4 decoration-[var(--accent)]"
           >
             {label || url}
           </a>,
@@ -60,28 +103,45 @@ function renderMessageContent(content: string) {
   });
 }
 
-const STARTERS = [
-  { text: "I am a farmer with land. What can I apply for?" },
-  { text: "How do I get an Ayushman Bharat card?" },
-  { text: "Is there a loan for a small shop?" },
-];
-
 export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [language, setLanguage] = useState("en");
+  const { language, setLanguage } = useLanguage();
+  const [langAnnounce, setLangAnnounce] = useState("");
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [voiceError, setVoiceError] = useState("");
+  const [profile, setProfile] = useState<UserProfile>({});
+  const [dialect, setDialect] = useState<string>("hi");
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const profileRef = useRef<UserProfile>({});
+  const heardRef = useRef("");
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const copy = chatCopy(language);
+
+  useEffect(() => {
+    const native = LANGUAGES.find((item) => item.code === language)?.nativeName ?? language;
+    setLangAnnounce(chatCopy(language).languageChanged.replace("{name}", native));
+  }, [language]);
+
+  const onLanguageChange = (code: string) => {
+    setLanguage(code);
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(field.scrollHeight, 160)}px`;
+  }, [input]);
 
   useEffect(() => {
     return () => {
@@ -112,12 +172,24 @@ export function ChatInterface() {
     setIsLoading(true);
 
     try {
-      const data = (await sendChatMessage(
-        text,
-        sessionId || undefined,
-        language,
-      )) as ChatResponse;
+      const speechLanguage = language === "en" ? "en" : "hi";
+      const data = (await sendChatMessage(text, sessionId || undefined, speechLanguage, {
+        ...profileRef.current,
+        language: speechLanguage,
+        dialect: speechLanguage === "hi" ? dialect : undefined,
+      })) as ChatResponse;
+      if (data.user_profile) {
+        const next = { ...profileRef.current, ...data.user_profile };
+        profileRef.current = next;
+        setProfile(next);
+      }
       if (!sessionId) setSessionId(data.session_id);
+      void trackActivity({
+        kind: "chat",
+        title: text.slice(0, 80),
+        detail: (data.message || "").slice(0, 160),
+        ref: data.session_id,
+      });
       setMessages((prev) => [
         ...prev,
         {
@@ -158,7 +230,7 @@ export function ChatInterface() {
         ...prev,
         {
           role: "assistant",
-          content: "Connection failed. Check that the API is running, then try again.",
+          content: copy.connectionFailed,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -168,161 +240,233 @@ export function ChatInterface() {
   };
 
   return (
-    <div className="bezel">
-      <div className="bezel-inner flex h-[calc(100dvh-14rem)] flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-          <LanguageSelector value={language} onChange={setLanguage} compact />
-          <p className="text-xs text-[var(--faint)]">
-            {sessionId ? `Session ${sessionId.slice(0, 8)}` : "New conversation"}
+    <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col" lang={language}>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {langAnnounce}
+      </p>
+      <div className="flex items-center justify-between gap-3 pb-4">
+        <div>
+          <h1 className="page-title text-[1.875rem]">{copy.title}</h1>
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
+            {sessionId ? `${copy.sessionPrefix} ${sessionId.slice(0, 8)}` : copy.newConversation}
           </p>
         </div>
-
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5">
-          {messages.length === 0 && (
-            <div className="mx-auto max-w-xl py-8">
-              <p className="text-lg font-semibold">Ask about a scheme or your situation.</p>
-              <p className="mt-2 text-sm text-[var(--muted)]">
-                Retrieval uses the curated catalog first. Confirm the last step on the official site.
-              </p>
-              <div className="mt-6 grid gap-2">
-                {STARTERS.map((item) => (
-                  <button
-                    key={item.text}
-                    type="button"
-                    onClick={() => sendMessage(item.text)}
-                    className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 text-left text-sm hover:border-[var(--forest)]"
-                  >
-                    {item.text}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {messages.map((message, index) => (
-            <div
-              key={`${message.timestamp}-${index}`}
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`max-w-[min(40rem,92%)] rounded-[1.4rem] px-4 py-3 ${
-                  message.role === "user"
-                    ? "bg-[var(--forest)] text-[#f6f3ea]"
-                    : "bg-[var(--paper)] text-[var(--ink)]"
-                }`}
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-[var(--ink-2)]">
+              <span className="sr-only">{copy.dialectLabel}</span>
+              <select
+                aria-label={copy.dialectLabel}
+                value={dialect}
+                onChange={(event) => {
+                  setDialect(event.target.value);
+                  if (language === "en") setLanguage("hi");
+                }}
+                className="rounded-full border border-[var(--line)] bg-transparent px-3 py-2 text-sm"
               >
-                <div className="text-sm leading-7">{renderMessageContent(message.content)}</div>
-                {message.schemes && message.schemes.length > 0 && (
-                  <div className="mt-4 grid gap-2">
-                    {dedupeSchemes(message.schemes).map((scheme) => (
-                      <div
-                        key={scheme.id}
-                        className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[var(--ink)]"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="font-semibold">{scheme.name}</p>
-                          <span className="scheme-chip">{scheme.category}</span>
-                        </div>
-                        {scheme.benefit_summary && (
-                          <p className="mt-2 text-sm text-[var(--muted)]">{scheme.benefit_summary}</p>
-                        )}
-                        {scheme.apply_url && (
-                          <a
-                            href={scheme.apply_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-3 inline-flex text-sm font-semibold text-[var(--forest)]"
-                          >
-                            Official page
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {message.suggestedQuestions && message.suggestedQuestions.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {message.suggestedQuestions.map((question) => (
-                      <button
-                        key={question}
-                        type="button"
-                        onClick={() => sendMessage(question)}
-                        className="rounded-full border border-[var(--line)] px-3 py-1.5 text-xs"
-                      >
-                        {question}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {isLoading && (
-            <div className="flex items-center gap-2 text-sm text-[var(--muted)]">
-              <CircleNotch size={16} className="animate-spin" />
-              Looking up scheme records
-            </div>
-          )}
-          <div ref={messagesEndRef} />
+                {DIALECTS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          <LanguageSelector value={language} onChange={onLanguageChange} compact />
         </div>
+      </div>
+      {profileBits(profile, language === "hi").length > 0 && (
+        <p className="pb-3 text-xs text-[var(--ink-2)]">
+          {profileBits(profile, language === "hi").join(" · ")}
+        </p>
+      )}
 
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            sendMessage(input);
-          }}
-          className="flex items-end gap-2 border-t border-[var(--line)] p-3"
-        >
-          <VoiceInputButton
-            language={language}
-            onTranscription={(text) => {
-              setInput(text);
-              setVoiceError("");
-              inputRef.current?.focus();
-            }}
-            onError={setVoiceError}
-            onStateChange={(state) => {
-              setVoiceState(state);
-              if (state !== "idle") setVoiceError("");
-            }}
-            size="md"
-          />
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder={
-              voiceState === "recording"
-                ? "Listening..."
-                : voiceState === "transcribing"
-                  ? "Transcribing..."
-                  : "Ask about a scheme"
-            }
-            disabled={isLoading}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            disabled={isLoading || !input.trim()}
-            className="icon-btn bg-[var(--forest)] text-[#f6f3ea] disabled:opacity-40"
-            aria-label="Send"
-          >
-            <ArrowUp size={18} />
-          </button>
-        </form>
-        {(isSpeaking || voiceError || voiceState !== "idle") && (
-          <div className="px-4 pb-3 text-center text-xs text-[var(--muted)]">
-            {isSpeaking && (
-              <button type="button" onClick={stopSpeaking} className="underline">
-                Stop voice
-              </button>
-            )}
-            {voiceState !== "idle" && <p>{voiceState === "recording" ? "Listening" : "Transcribing"}</p>}
-            {voiceError && <p className="text-red-700">{voiceError}</p>}
+      <div className="flex-1 space-y-4 overflow-y-auto pb-32" aria-live="polite">
+        {messages.length === 0 && (
+          <div className="mx-auto max-w-xl py-6 text-center">
+            <div className="relative mx-auto mb-6 h-40 w-40 overflow-hidden rounded-[1.5rem]">
+              <Image
+                src="/images/sahay-empty-chat.jpg"
+                alt="A notebook and steel tumbler on a public-office desk"
+                fill
+                className="photo"
+              />
+            </div>
+            <p className="text-lg font-semibold">{copy.emptyHeadline}</p>
+            <p className="mt-2 text-sm text-[var(--ink-2)]">{copy.profileEmpty}</p>
+            <p className="mt-2 text-sm text-[var(--ink-2)]">{copy.emptyBody}</p>
+            <div className="mt-6 grid gap-2 text-left">
+              {copy.starters.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  onClick={() => sendMessage(text)}
+                  className="glass-thin rounded-2xl px-4 py-3 text-left text-sm"
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+
+        {messages.map((message, index) => (
+          <div
+            key={`${message.timestamp}-${index}`}
+            className={`msg-enter flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+            style={{ animationDelay: `${index * 40}ms` }}
+          >
+            <div
+              className={`max-w-[min(42rem,92%)] px-4 py-3 ${
+                message.role === "user" ? "bubble-user" : "glass bubble-assistant"
+              }`}
+            >
+              <div className="text-sm leading-7">{renderMessageContent(message.content)}</div>
+              {message.schemes && message.schemes.length > 0 && (
+                <div className="mt-4 grid gap-2">
+                  {dedupeSchemes(message.schemes).map((scheme) => (
+                    <div key={scheme.id} className="rounded-2xl border border-[var(--line)] p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="font-semibold">{scheme.name}</p>
+                        <span className="scheme-chip">{scheme.category}</span>
+                      </div>
+                      {scheme.benefit_summary && (
+                        <p className="mt-2 text-sm text-[var(--ink-2)]">{scheme.benefit_summary}</p>
+                      )}
+                      {scheme.documents_required && scheme.documents_required.length > 0 && (
+                        <div className="mt-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">
+                            {copy.documentsHeading}
+                          </p>
+                          <ul className="mt-1 space-y-1">
+                            {scheme.documents_required.slice(0, 8).map((doc: SchemeDocument) => (
+                              <li key={doc.name} className="text-sm">
+                                {doc.name}
+                                {doc.is_mandatory === false ? " (optional)" : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {scheme.application_process && (
+                        <p className="mt-2 text-sm text-[var(--ink-2)]">{scheme.application_process}</p>
+                      )}
+                      {scheme.apply_url && (
+                        <a
+                          href={scheme.apply_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex text-sm font-semibold text-[var(--accent-2)]"
+                        >
+                          {copy.officialPage}
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {isLoading && (
+          <div className="flex items-center gap-2 text-sm text-[var(--ink-2)]">
+            <CircleNotch size={16} className="animate-spin" />
+            {copy.loading}
+          </div>
+        )}
+        <div ref={messagesEndRef} />
       </div>
+
+      {messages.length > 0 && !isLoading && (
+        <div className="mb-2 flex flex-wrap gap-2">
+          {(messages.filter((message) => message.role === "assistant").at(-1)?.suggestedQuestions || []).map(
+            (reply) => (
+              <button
+                key={reply}
+                type="button"
+                onClick={() => {
+                  setInput((current) => (current.trim() ? current : reply));
+                  inputRef.current?.focus();
+                }}
+                className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-left text-xs"
+              >
+                {reply}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          sendMessage(input);
+        }}
+        className="composer glass sticky bottom-3 z-20 mt-auto flex items-center gap-2 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
+      >
+        <VoiceInputButton
+          language={language === "en" ? "en" : "hi"}
+          onTranscription={(text) => {
+            const spoken = text.trim();
+            if (!spoken || heardRef.current === spoken) return;
+            heardRef.current = spoken;
+            setInput((current) => (current.trim() ? `${current.trim()} ${spoken}` : spoken));
+            setVoiceError("");
+            inputRef.current?.focus();
+          }}
+          onError={setVoiceError}
+          onStateChange={(state) => {
+            setVoiceState(state);
+            if (state === "recording") heardRef.current = "";
+            if (state !== "idle") setVoiceError("");
+          }}
+          size="md"
+          idleLabel={copy.speak || "Speak your question"}
+          recordingLabel={copy.stopVoice}
+        />
+        <textarea
+          ref={inputRef}
+          value={input}
+          rows={1}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              sendMessage(input);
+            }
+          }}
+          placeholder={
+            voiceState === "recording"
+              ? copy.listening
+              : voiceState === "transcribing"
+                ? copy.transcribing
+                : copy.placeholder
+          }
+          disabled={isLoading}
+          autoComplete="off"
+          className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 shadow-none outline-none focus-visible:shadow-none"
+        />
+        <button
+          type="submit"
+          disabled={isLoading || !input.trim()}
+          className="icon-btn bg-[var(--cta)] text-[var(--cta-fg)] disabled:opacity-40"
+          aria-label={copy.send}
+        >
+          <ArrowUp size={18} />
+        </button>
+      </form>
+      {(isSpeaking || voiceError || voiceState !== "idle") && (
+        <div className="px-4 pb-3 text-center text-xs text-[var(--ink-2)]">
+          {isSpeaking && (
+              <button type="button" onClick={stopSpeaking} className="underline">
+                {copy.stopVoice}
+              </button>
+            )}
+            {voiceState !== "idle" && (
+              <p>{voiceState === "recording" ? copy.listening : copy.transcribing}</p>
+            )}
+          {voiceError && <p style={{ color: "var(--err)" }}>{voiceError}</p>}
+        </div>
+      )}
     </div>
   );
 }

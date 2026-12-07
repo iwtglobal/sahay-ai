@@ -1,0 +1,944 @@
+{
+  "status": "SUCCESS",
+  "message": "117 record(s) successfully fetched.",
+  "data": {
+    "departments": [
+      {
+        "departmentId": 118,
+        "departmentName": "Directorate of Peace and Non-Violence",
+        "seqPriority": 0,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/348402294638347993.png"
+      },
+      {
+        "departmentId": 119,
+        "departmentName": "Rajasthan State Human Rights Commission",
+        "seqPriority": 0,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/038285241266050923.png"
+      },
+      {
+        "departmentId": 3,
+        "departmentName": "Art And Culture Department",
+        "seqPriority": 2,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/art.png"
+      },
+      {
+        "departmentId": 2,
+        "departmentName": "Agriculture Department",
+        "seqPriority": 3,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271145393236.png"
+      },
+      {
+        "departmentId": 4,
+        "departmentName": "Ayurveda & Indian Medicine Department",
+        "seqPriority": 4,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271155193392.png"
+      },
+      {
+        "departmentId": 5,
+        "departmentName": "Bio-Fuel Authority",
+        "seqPriority": 5,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009220922179045.png"
+      },
+      {
+        "departmentId": 1,
+        "departmentName": "Agricultural Marketing Department",
+        "seqPriority": 6,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/567652255796411207.png"
+      },
+      {
+        "departmentId": 7,
+        "departmentName": "Board of Secondary Education, Rajasthan",
+        "seqPriority": 7,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109021226530337.png"
+      },
+      {
+        "departmentId": 6,
+        "departmentName": "Board of Revenue",
+        "seqPriority": 8,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011260611201641.png"
+      },
+      {
+        "departmentId": 8,
+        "departmentName": "Board of Technical Education",
+        "seqPriority": 9,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109150758582169.jpg"
+      },
+      {
+        "departmentId": 9,
+        "departmentName": "Chief Electoral Officer Rajasthan",
+        "seqPriority": 10,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271130451689.png"
+      },
+      {
+        "departmentId": 10,
+        "departmentName": "Civil Aviation Department",
+        "seqPriority": 11,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109150524432373.jpg"
+      },
+      {
+        "departmentId": 12,
+        "departmentName": "Command Area Development (CAD), IGNP, Bikaner",
+        "seqPriority": 12,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009220715588746.png"
+      },
+      {
+        "departmentId": 14,
+        "departmentName": "Co-Operative Department of Rajasthan",
+        "seqPriority": 13,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240620482810.png"
+      },
+      {
+        "departmentId": 11,
+        "departmentName": "Colonization Department",
+        "seqPriority": 14,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009250526346394.png"
+      },
+      {
+        "departmentId": 13,
+        "departmentName": "Commercial Taxes Department of Rajasthan",
+        "seqPriority": 15,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011190544220854.png"
+      },
+      {
+        "departmentId": 16,
+        "departmentName": "Delhi Mumbai Industrial Corridor",
+        "seqPriority": 16,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230507348543.png"
+      },
+      {
+        "departmentId": 17,
+        "departmentName": "Department of Administrative Reforms and Coordination",
+        "seqPriority": 17,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240622206866.png"
+      },
+      {
+        "departmentId": 18,
+        "departmentName": "Department of Animal Husbandry",
+        "seqPriority": 18,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271132191162.png"
+      },
+      {
+        "departmentId": 19,
+        "departmentName": "Department of Archaeology & Museums",
+        "seqPriority": 19,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009230956179744.png"
+      },
+      {
+        "departmentId": 20,
+        "departmentName": "Department of Consumer Affairs",
+        "seqPriority": 20,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290502140494.png"
+      },
+      {
+        "departmentId": 21,
+        "departmentName": "Department of Fisheries",
+        "seqPriority": 21,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109080651439676.jpg"
+      },
+      {
+        "departmentId": 22,
+        "departmentName": "Department of Information and public relation",
+        "seqPriority": 22,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102171012020469.png"
+      },
+      {
+        "departmentId": 23,
+        "departmentName": "Department of Language and Library",
+        "seqPriority": 23,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101071151413401.png"
+      },
+      {
+        "departmentId": 24,
+        "departmentName": "Department of Medical, Health And Family Welfare",
+        "seqPriority": 24,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271120288594.png"
+      },
+      {
+        "departmentId": 25,
+        "departmentName": "Department of Mid Day Meal",
+        "seqPriority": 25,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101071152033709.png"
+      },
+      {
+        "departmentId": 26,
+        "departmentName": "Department of Mines & Geology",
+        "seqPriority": 26,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290509082127.png"
+      },
+      {
+        "departmentId": 27,
+        "departmentName": "Department of Minority Affairs and Waqf",
+        "seqPriority": 27,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202012111228189230.png"
+      },
+      {
+        "departmentId": 28,
+        "departmentName": "Department of Pension and Pensioners Welfare, Rajasthan",
+        "seqPriority": 28,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109061358117497.jpg"
+      },
+      {
+        "departmentId": 29,
+        "departmentName": "Department of Personnel",
+        "seqPriority": 29,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109011218288739.png"
+      },
+      {
+        "departmentId": 30,
+        "departmentName": "Department of Prosecution",
+        "seqPriority": 30,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009251038132884.png"
+      },
+      {
+        "departmentId": 31,
+        "departmentName": "Department of redressal of public grievances",
+        "seqPriority": 31,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009250724023800.png"
+      },
+      {
+        "departmentId": 32,
+        "departmentName": "Department of Science & Technology",
+        "seqPriority": 32,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102191300269843.png"
+      },
+      {
+        "departmentId": 33,
+        "departmentName": "Department of Skills, Employment and Entrepreneurship",
+        "seqPriority": 33,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290503543247.png"
+      },
+      {
+        "departmentId": 34,
+        "departmentName": "Department of Transportation",
+        "seqPriority": 34,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202103031017553124.png"
+      },
+      {
+        "departmentId": 35,
+        "departmentName": "Department of Treasuries and Accounts",
+        "seqPriority": 35,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009050505245812.png"
+      },
+      {
+        "departmentId": 36,
+        "departmentName": "Department of Women and Child Development",
+        "seqPriority": 36,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290457337515.png"
+      },
+      {
+        "departmentId": 37,
+        "departmentName": "Devasthan Department",
+        "seqPriority": 37,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271154066284.png"
+      },
+      {
+        "departmentId": 38,
+        "departmentName": "Directorate of Economics and Statistics",
+        "seqPriority": 38,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109080650344179.jpg"
+      },
+      {
+        "departmentId": 39,
+        "departmentName": "Directorate of Evaluation Organization",
+        "seqPriority": 39,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009280657014716.png"
+      },
+      {
+        "departmentId": 40,
+        "departmentName": "Directorate of Specially Abled Person",
+        "seqPriority": 40,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230446530657.jpg"
+      },
+      {
+        "departmentId": 41,
+        "departmentName": "Disaster Management, Relief & Civil Defence Department",
+        "seqPriority": 41,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109080649183523.jpg"
+      },
+      {
+        "departmentId": 42,
+        "departmentName": "DoIT&C Department",
+        "seqPriority": 42,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101110920445517.png"
+      },
+      {
+        "departmentId": 43,
+        "departmentName": "Electrical Inspectorate Department",
+        "seqPriority": 43,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230530312520.png"
+      },
+      {
+        "departmentId": 44,
+        "departmentName": "Employee State Insurance",
+        "seqPriority": 44,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109220904384600.png"
+      },
+      {
+        "departmentId": 45,
+        "departmentName": "Energy Department",
+        "seqPriority": 45,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290516299081.png"
+      },
+      {
+        "departmentId": 46,
+        "departmentName": "Environment Department",
+        "seqPriority": 46,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109090923547799.png"
+      },
+      {
+        "departmentId": 47,
+        "departmentName": "Factories and Boilers Inspection Department Government of Rajasthan",
+        "seqPriority": 47,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102191135021637.png"
+      },
+      {
+        "departmentId": 48,
+        "departmentName": "Finance Department",
+        "seqPriority": 48,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009281044423417.png"
+      },
+      {
+        "departmentId": 49,
+        "departmentName": "Food & Civil Supply Department",
+        "seqPriority": 49,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290520013289.png"
+      },
+      {
+        "departmentId": 50,
+        "departmentName": "Forest Department",
+        "seqPriority": 50,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011020947249965.png"
+      },
+      {
+        "departmentId": 51,
+        "departmentName": "General Administration and Cabinet Secretariat",
+        "seqPriority": 51,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109010922534664.png"
+      },
+      {
+        "departmentId": 52,
+        "departmentName": "Gopalan Department",
+        "seqPriority": 52,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271149411507.png"
+      },
+      {
+        "departmentId": 53,
+        "departmentName": "Ground Water Department",
+        "seqPriority": 53,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011021231518923.png"
+      },
+      {
+        "departmentId": 54,
+        "departmentName": "Higher & Technical Education Department",
+        "seqPriority": 54,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240507104706.png"
+      },
+      {
+        "departmentId": 55,
+        "departmentName": "Home Department",
+        "seqPriority": 55,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009281013149761.png"
+      },
+      {
+        "departmentId": 56,
+        "departmentName": "Home Guards Department",
+        "seqPriority": 56,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011021238571021.png"
+      },
+      {
+        "departmentId": 57,
+        "departmentName": "Homeopathic Chikitsa Vibhag",
+        "seqPriority": 57,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230552487774.png"
+      },
+      {
+        "departmentId": 58,
+        "departmentName": "Horticulture Department",
+        "seqPriority": 58,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271143201174.png"
+      },
+      {
+        "departmentId": 59,
+        "departmentName": "Industries Department",
+        "seqPriority": 59,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271126530470.png"
+      },
+      {
+        "departmentId": 60,
+        "departmentName": "Justice Department",
+        "seqPriority": 60,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290503016605.png"
+      },
+      {
+        "departmentId": 61,
+        "departmentName": "Labour Department",
+        "seqPriority": 61,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007290523322141.png"
+      },
+      {
+        "departmentId": 62,
+        "departmentName": "Literacy and Continuing Education",
+        "seqPriority": 62,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230605471458.png"
+      },
+      {
+        "departmentId": 63,
+        "departmentName": "Litigation Department",
+        "seqPriority": 63,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230614141749.png"
+      },
+      {
+        "departmentId": 64,
+        "departmentName": "Local Fund Audit Department (LFAD)",
+        "seqPriority": 64,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202107010449499551.png"
+      },
+      {
+        "departmentId": 65,
+        "departmentName": "LOCAL SELF GOVERNMENT DEPARTMENT",
+        "seqPriority": 65,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271147446920.png"
+      },
+      {
+        "departmentId": 66,
+        "departmentName": "Medical Education Department, Rajasthan",
+        "seqPriority": 66,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109061330020333.jpg"
+      },
+      {
+        "departmentId": 67,
+        "departmentName": "Mobile Surgical Unit",
+        "seqPriority": 67,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230529124388.png"
+      },
+      {
+        "departmentId": 68,
+        "departmentName": "Parliamentary Affairs Department",
+        "seqPriority": 68,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101071152471591.png"
+      },
+      {
+        "departmentId": 69,
+        "departmentName": "Petroleum Department, Rajasthan",
+        "seqPriority": 69,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109061240428058.png"
+      },
+      {
+        "departmentId": 70,
+        "departmentName": "Public Health Engineering Department",
+        "seqPriority": 70,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007281010239256.png"
+      },
+      {
+        "departmentId": 71,
+        "departmentName": "Planning Department",
+        "seqPriority": 71,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101111005474580.png"
+      },
+      {
+        "departmentId": 72,
+        "departmentName": "Public Works Department",
+        "seqPriority": 72,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202008050433197933.png"
+      },
+      {
+        "departmentId": 74,
+        "departmentName": "Rajasthan Financial Corporation",
+        "seqPriority": 74,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202106280422438055.png"
+      },
+      {
+        "departmentId": 75,
+        "departmentName": "Rajasthan Housing Board",
+        "seqPriority": 75,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109061258198639.jpg"
+      },
+      {
+        "departmentId": 76,
+        "departmentName": "Rajasthan Information Commission",
+        "seqPriority": 76,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230753113291.jpg"
+      },
+      {
+        "departmentId": 77,
+        "departmentName": "Rajasthan Livestock Development Board",
+        "seqPriority": 77,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230719388767.png"
+      },
+      {
+        "departmentId": 78,
+        "departmentName": "Rajasthan Police",
+        "seqPriority": 78,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240611202443.png"
+      },
+      {
+        "departmentId": 79,
+        "departmentName": "Rajasthan Prisons",
+        "seqPriority": 79,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230444155703.jpg"
+      },
+      {
+        "departmentId": 80,
+        "departmentName": "Rajasthan Public Service Commission",
+        "seqPriority": 80,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230755049645.jpg"
+      },
+      {
+        "departmentId": 81,
+        "departmentName": "Rajasthan Staff Selection Board, Jaipur",
+        "seqPriority": 81,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230757183785.jpg"
+      },
+      {
+        "departmentId": 82,
+        "departmentName": "Rajasthan State Agricultural Marketing Board",
+        "seqPriority": 82,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202103010929413478.png"
+      },
+      {
+        "departmentId": 83,
+        "departmentName": "Rajasthan State Biodiversity Board (RSBB)",
+        "seqPriority": 83,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230740195268.jpg"
+      },
+      {
+        "departmentId": 84,
+        "departmentName": "Rajasthan State Bus Terminal Development Authority (RSBTDA)",
+        "seqPriority": 84,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230743004526.jpg"
+      },
+      {
+        "departmentId": 85,
+        "departmentName": "Rajasthan State Commission For Women",
+        "seqPriority": 85,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/women_commisssion1.png"
+      },
+      {
+        "departmentId": 86,
+        "departmentName": "Rajasthan State Excise Department",
+        "seqPriority": 86,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240504155512.png"
+      },
+      {
+        "departmentId": 87,
+        "departmentName": "Rajasthan State Legal Services Authority",
+        "seqPriority": 87,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010160501251193.png"
+      },
+      {
+        "departmentId": 88,
+        "departmentName": "Rajasthan State Power Finance Corporation Limited (RSPFCL)",
+        "seqPriority": 88,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202009291131023357.png"
+      },
+      {
+        "departmentId": 89,
+        "departmentName": "Rajasthan State Seeds & Organic Production Certification Agency",
+        "seqPriority": 89,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102030700106469.png"
+      },
+      {
+        "departmentId": 90,
+        "departmentName": "Rajasthan State Seeds Corporation Limited",
+        "seqPriority": 90,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102030705116086.png"
+      },
+      {
+        "departmentId": 91,
+        "departmentName": "Rajasthan State Textbook Board",
+        "seqPriority": 91,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102030704455393.png"
+      },
+      {
+        "departmentId": 92,
+        "departmentName": "Rajasthan State Warehousing Corporation",
+        "seqPriority": 92,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102171220253438.png"
+      },
+      {
+        "departmentId": 93,
+        "departmentName": "Rajasthan Tax Board",
+        "seqPriority": 93,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240522387969.png"
+      },
+      {
+        "departmentId": 94,
+        "departmentName": "Rajasthan Urban Drinking Water Sewerage & Infrastructure Corporation Limited (RUDSICO)",
+        "seqPriority": 94,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202101111237314133.png"
+      },
+      {
+        "departmentId": 95,
+        "departmentName": "Rajasthan Urban Infrastructure Development Project",
+        "seqPriority": 95,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230737011319.jpg"
+      },
+      {
+        "departmentId": 96,
+        "departmentName": "Registration and Stamps Department, Rajasthan",
+        "seqPriority": 96,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109061254149152.png"
+      },
+      {
+        "departmentId": 97,
+        "departmentName": "Revenue Department",
+        "seqPriority": 97,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202102050416545027.png"
+      },
+      {
+        "departmentId": 98,
+        "departmentName": "RIICO",
+        "seqPriority": 98,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240523229792.png"
+      },
+      {
+        "departmentId": 99,
+        "departmentName": "Rajasthan Skill and Livelihoods Development Corporation",
+        "seqPriority": 99,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240518512010.png"
+      },
+      {
+        "departmentId": 100,
+        "departmentName": "Rural Development & Panchayati Raj Department",
+        "seqPriority": 100,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271124000862.png"
+      },
+      {
+        "departmentId": 101,
+        "departmentName": "Sanskrit Education",
+        "seqPriority": 101,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230445572927.jpg"
+      },
+      {
+        "departmentId": 102,
+        "departmentName": "School Education Department",
+        "seqPriority": 102,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240620163844.png"
+      },
+      {
+        "departmentId": 103,
+        "departmentName": "Settlement Department",
+        "seqPriority": 103,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202108030524151167.png"
+      },
+      {
+        "departmentId": 104,
+        "departmentName": "Social Justice and Empowerment Department",
+        "seqPriority": 104,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010140533189739.png"
+      },
+      {
+        "departmentId": 105,
+        "departmentName": "State Public Procurement Portal (SPPP)",
+        "seqPriority": 105,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202010271152216988.png"
+      },
+      {
+        "departmentId": 106,
+        "departmentName": "Directorate of Revenue Intelligence and Economic Offences",
+        "seqPriority": 106,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240506409942.png"
+      },
+      {
+        "departmentId": 107,
+        "departmentName": "State Election Commission, Rajasthan",
+        "seqPriority": 107,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202008040624010427.png"
+      },
+      {
+        "departmentId": 108,
+        "departmentName": "State Forensic Science Laboratory",
+        "seqPriority": 108,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230447285134.jpg"
+      },
+      {
+        "departmentId": 109,
+        "departmentName": "State Insurance & Provident Fund Department(SIPF)",
+        "seqPriority": 109,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240507315753.png"
+      },
+      {
+        "departmentId": 110,
+        "departmentName": "Tourism Department",
+        "seqPriority": 110,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240612528947.png"
+      },
+      {
+        "departmentId": 111,
+        "departmentName": "Town Planning Department",
+        "seqPriority": 111,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230448237131.jpg"
+      },
+      {
+        "departmentId": 112,
+        "departmentName": "Tribal Area Development",
+        "seqPriority": 112,
+        "isHighPriority": "True",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109080647102064.jpg"
+      },
+      {
+        "departmentId": 113,
+        "departmentName": "Unani Chikitsa",
+        "seqPriority": 113,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230449104677.jpg"
+      },
+      {
+        "departmentId": 114,
+        "departmentName": "Urban Development and Housing Department",
+        "seqPriority": 114,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202007240610492156.png"
+      },
+      {
+        "departmentId": 115,
+        "departmentName": "Water Resources Department",
+        "seqPriority": 115,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202011120635004404.png"
+      },
+      {
+        "departmentId": 116,
+        "departmentName": "Watershed Development and Soil Conservation",
+        "seqPriority": 116,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230449380280.jpg"
+      },
+      {
+        "departmentId": 117,
+        "departmentName": "Wild Life",
+        "seqPriority": 117,
+        "isHighPriority": "False",
+        "isActive": true,
+        "iconPath": "https://jansoochna.rajasthan.gov.in/admin/images/icon/202109230450022582.jpg"
+      }
+    ]
+  }
+}

@@ -89,6 +89,31 @@ async def require_admin(
     return payload
 
 
+async def require_citizen(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> dict:
+    """Require a valid citizen (or admin) JWT."""
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = verify_token(credentials.credentials)
+    if payload.get("role") not in ("citizen", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Citizen access required",
+        )
+    if not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+        )
+    return payload
+
+
 def _validate_secret():
     """Ensure the JWT secret has been changed from default."""
     if settings.jwt_secret_key == "change-me-in-production":

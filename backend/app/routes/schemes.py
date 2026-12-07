@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from app.core.config import INDIAN_STATES, SCHEME_CATEGORIES, get_settings
 from app.knowledge.catalog import get_scheme as get_catalog_scheme
 from app.knowledge.catalog import list_schemes as list_catalog_schemes
-from app.knowledge.catalog import load_catalog, match_eligibility
+from app.knowledge.catalog import load_catalog, match_eligibility, rank_matching_schemes
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -341,6 +341,8 @@ class SchemeListItem(BaseModel):
     benefit_summary: str
     eligibility_summary: str
     is_active: bool = True
+    apply_url: Optional[str] = None
+    documents_required: List[SchemeDocument] = Field(default_factory=list)
 
 
 class SchemeListResponse(BaseModel):
@@ -357,9 +359,12 @@ class SchemeListResponse(BaseModel):
 class EligibilityCheckRequest(BaseModel):
     """User profile for eligibility checking."""
 
+    full_name: Optional[str] = None
+    mobile: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
     state: Optional[str] = None
+    district: Optional[str] = None
     income: Optional[float] = None
     occupation: Optional[str] = None
     caste_category: Optional[str] = None
@@ -370,9 +375,12 @@ class EligibilityCheckRequest(BaseModel):
     class Config:
         json_schema_extra = {
             "example": {
+                "full_name": "Sohan Soni",
+                "mobile": "9876543210",
                 "age": 35,
                 "gender": "male",
-                "state": "Maharashtra",
+                "state": "Rajasthan",
+                "district": "Jaipur",
                 "income": 100000,
                 "occupation": "farmer",
                 "is_bpl": True,
@@ -474,7 +482,14 @@ async def list_schemes(
                     for record in filtered
                     if record.get("scheme_type", "central") == scheme_type.value
                 ]
-            filtered = sorted(filtered, key=lambda item: item.get("name", "").lower())
+            filtered = sorted(
+                filtered,
+                key=lambda item: (
+                    1 if str(item.get("id") or "").startswith("raj-js-") else 0,
+                    0 if item.get("scheme_type") == "state" else 1,
+                    str(item.get("name") or "").lower(),
+                ),
+            )
             total = len(filtered)
             total_pages = max(1, (total + page_size - 1) // page_size)
             start = (page - 1) * page_size
@@ -788,6 +803,33 @@ async def get_scheme_details(scheme_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def ranked_eligible_schemes(profile: dict, limit: int = 10) -> List[EligibleScheme]:
+    """Same ranking used by chat: Rajasthan state schemes first, skip directory listings."""
+    eligible: List[EligibleScheme] = []
+    for item in rank_matching_schemes(profile, limit=limit):
+        record = item["scheme"]
+        scheme = _scheme_from_catalog(record)
+        eligible.append(
+            EligibleScheme(
+                scheme=SchemeListItem(
+                    id=scheme.id,
+                    name=scheme.name,
+                    name_hindi=scheme.name_hindi,
+                    category=scheme.category,
+                    scheme_type=scheme.scheme_type,
+                    benefit_summary=scheme.benefit_amount or scheme.benefits[:100],
+                    eligibility_summary=scheme.eligibility_summary,
+                    apply_url=scheme.apply_url,
+                    documents_required=scheme.documents_required,
+                ),
+                match_score=min(float(item["match_score"]), 1.0),
+                matched_criteria=item["matched_criteria"],
+                missing_criteria=item["missing_criteria"],
+            )
+        )
+    return eligible
+
+
 @router.post("/eligibility", response_model=EligibilityCheckResponse)
 async def check_eligibility(request: EligibilityCheckRequest):
     """
@@ -795,40 +837,40 @@ async def check_eligibility(request: EligibilityCheckRequest):
     Returns schemes sorted by eligibility match score.
     """
     try:
-        eligible_schemes = []
         profile = request.model_dump(exclude_none=True)
+        name = str(profile.get("full_name") or "").strip()
+        from app.db.users import normalize_mobile, upsert_citizen_profile
 
-        for record in load_catalog():
-            scored = match_eligibility(record, profile)
-            scheme = _scheme_from_catalog(record)
-            eligible_schemes.append(
-                EligibleScheme(
-                    scheme=SchemeListItem(
-                        id=scheme.id,
-                        name=scheme.name,
-                        name_hindi=scheme.name_hindi,
-                        category=scheme.category,
-                        scheme_type=scheme.scheme_type,
-                        benefit_summary=scheme.benefit_amount or scheme.benefits[:100],
-                        eligibility_summary=scheme.eligibility_summary,
-                    ),
-                    match_score=scored["match_score"],
-                    matched_criteria=scored["matched_criteria"],
-                    missing_criteria=scored["missing_criteria"],
-                )
+        mobile = normalize_mobile(str(profile.get("mobile") or ""))
+        if len(name) < 2 or not mobile:
+            raise HTTPException(
+                status_code=400,
+                detail="Enter your full name and a 10-digit mobile number before matching schemes.",
+            )
+        profile["full_name"] = name
+        profile["mobile"] = mobile
+        user = upsert_citizen_profile(profile)
+        eligible_schemes = ranked_eligible_schemes(profile, limit=10)
+        if user:
+            from app.db.users import save_eligibility_run
+
+            save_eligibility_run(
+                user["id"],
+                profile,
+                {
+                    "total_eligible": len(eligible_schemes),
+                    "schemes": [item.model_dump() for item in eligible_schemes],
+                },
             )
 
-        eligible_schemes.sort(key=lambda x: x.match_score, reverse=True)
-        eligible_schemes = [
-            item for item in eligible_schemes if item.match_score >= 0.5
-        ][:10]
-
         return EligibilityCheckResponse(
-            user_profile=request.model_dump(exclude_none=True),
+            user_profile=profile,
             total_eligible=len([s for s in eligible_schemes if s.match_score >= 0.5]),
             schemes=eligible_schemes,
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Eligibility check error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

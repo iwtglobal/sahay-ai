@@ -4,7 +4,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 
 ## Project Overview
 
-Sahay AI is a multilingual AI platform that helps Indian citizens discover eligible government welfare schemes. It consists of a FastAPI backend and a Next.js frontend.
+RAJSAARTHI AI is a multilingual AI platform that helps Indian citizens discover eligible government welfare schemes. It consists of a FastAPI backend and a Next.js frontend.
 
 ## Commands
 

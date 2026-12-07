@@ -1,4 +1,4 @@
-// API types for Sahay AI
+// API types for RAJSAARTHI AI
 
 export interface ChatMessage {
     role: 'user' | 'assistant';
@@ -14,6 +14,9 @@ export interface SchemeCard {
     benefit_summary: string;
     eligibility_summary: string;
     apply_url?: string;
+    documents_required?: SchemeDocument[];
+    application_process?: string;
+    match_score?: number;
 }
 
 export interface ChatRequest {
@@ -33,6 +36,8 @@ export interface ChatResponse {
     confidence?: number;
     schemes?: SchemeCard[];
     suggested_questions?: string[];
+    user_profile?: UserProfile;
+    guide_stage?: string;
     timestamp: string;
 }
 
@@ -40,12 +45,19 @@ export interface UserProfile {
     age?: number;
     gender?: string;
     state?: string;
+    district?: string;
     income?: number;
     occupation?: string;
+    occupation_note?: string;
+    full_name?: string;
+    mobile?: string;
     caste_category?: string;
     is_bpl?: boolean;
     has_land?: boolean;
     land_size_acres?: number;
+    language?: string;
+    dialect?: string;
+    notes?: string;
 }
 
 export interface Scheme {
@@ -82,6 +94,8 @@ export interface SchemeListItem {
     benefit_summary: string;
     eligibility_summary: string;
     is_active: boolean;
+    apply_url?: string;
+    documents_required?: SchemeDocument[];
 }
 
 export interface SchemeListResponse {
@@ -105,6 +119,64 @@ export interface EligibilityCheckResponse {
     user_profile: UserProfile;
     total_eligible: number;
     schemes: EligibleScheme[];
+}
+
+export interface CitizenUser {
+    id: string;
+    mobile: string;
+    full_name?: string | null;
+    father_name?: string | null;
+    email?: string | null;
+    dob?: string | null;
+    gender?: string | null;
+    age?: number | null;
+    state?: string | null;
+    district?: string | null;
+    pincode?: string | null;
+    occupation?: string | null;
+    income?: number | null;
+    is_bpl: boolean;
+    has_land: boolean;
+    caste_category?: string | null;
+    onboarding_step: string;
+    preferred_language?: string;
+    wizard?: WizardSnapshot;
+}
+
+export interface WizardSnapshot {
+    screen?: string;
+    elig_step?: number;
+    profile?: Record<string, string>;
+    elig_form?: Record<string, unknown>;
+    furthest?: string;
+    saved_at?: string;
+}
+
+export interface ActivityEvent {
+    id: number;
+    kind: "search" | "chat" | "application" | "wizard";
+    title: string;
+    detail?: string;
+    ref?: string;
+    created_at: string;
+}
+
+export interface KycRecord {
+    id: number;
+    provider: string;
+    status: string;
+    masked_id?: string;
+    response: Record<string, unknown>;
+    verified_at?: string | null;
+}
+
+export interface CitizenDocument {
+    id: string;
+    doc_type: string;
+    original_name: string;
+    mime_type?: string;
+    size_bytes?: number;
+    uploaded_at: string;
 }
 
 export interface Language {

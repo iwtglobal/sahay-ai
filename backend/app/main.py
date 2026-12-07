@@ -1,5 +1,5 @@
 """
-Sahay AI - FastAPI Application Entry Point
+RAJSAARTHI AI - FastAPI Application Entry Point
 ==========================================
 
 Main application with API versioning, middleware, and route registration.
@@ -20,7 +20,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 
 from app.core.config import get_settings
-from app.routes import admin, chat, health, schemes, voice, whatsapp
+from app.routes import admin, chat, health, schemes, users, voice, whatsapp
 
 # Setup rate limiter
 limiter = Limiter(
@@ -58,7 +58,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     description="""
-    ## Sahay AI - Government Scheme Discovery Platform
+    ## RAJSAARTHI AI - Government Scheme Discovery Platform
 
     A conversational AI agent to help citizens discover eligible government schemes.
 
@@ -69,10 +69,11 @@ app = FastAPI(
     - **Document Processing**: Upload scheme documents for ingestion
 
     ### API Sections:
-    - `/api/v1/chat` - Chat with Sahay AI
+    - `/api/v1/chat` - Chat with RAJSAARTHI AI
     - `/api/v1/schemes` - Browse and search schemes
     - `/api/v1/admin` - Admin operations for data ingestion
-    - `/api/v1/voice` - Speech-to-text and text-to-speech
+    - `/api/v1/users` - Citizen onboarding, OTP, KYC, documents
+    - `/api/v1/voice` - Speech-to-text and text-to-speech (Sarvam + Bhashini)
     - `/webhook/whatsapp` - WhatsApp webhook
     """,
     version=settings.app_version,
@@ -129,6 +130,7 @@ app.include_router(health.router, prefix="/health", tags=["Health"])
 app.include_router(chat.router, prefix=f"{API_V1_PREFIX}/chat", tags=["Chat"])
 app.include_router(schemes.router, prefix=f"{API_V1_PREFIX}/schemes", tags=["Schemes"])
 app.include_router(admin.router, prefix=f"{API_V1_PREFIX}/admin", tags=["Admin"])
+app.include_router(users.router, prefix=f"{API_V1_PREFIX}/users", tags=["Users"])
 app.include_router(voice.router, prefix=f"{API_V1_PREFIX}/voice", tags=["Voice"])
 app.include_router(whatsapp.router, prefix="", tags=["WhatsApp"])
 

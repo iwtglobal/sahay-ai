@@ -18,8 +18,15 @@ OCCUPATION_ALIASES = {
         "farming",
         "rythu",
         "kisaan",
+        "किसान",
+        "खेती",
+        "खेत",
+        "जमीन",
+        "भूमि",
+        "farm",
+        "land",
     ],
-    "student": ["student", "school", "college", "scholarship", "class", "exam"],
+    "student": ["student", "school", "college", "scholarship", "class", "exam", "छात्र", "विद्यार्थी"],
     "self-employed": [
         "self employed",
         "self-employed",
@@ -31,9 +38,110 @@ OCCUPATION_ALIASES = {
         "artisan",
         "msme",
         "startup",
+        "दुकानदार",
+        "व्यापारी",
+        "दुकान",
+        "व्यापार",
+        "कामधंधा",
     ],
-    "unemployed": ["unemployed", "jobless", "no job", "looking for work", "rozgar"],
-    "employee": ["salaried", "private job", "government employee", "job holder"],
+    "unemployed": [
+        "unemployed",
+        "jobless",
+        "no job",
+        "looking for work",
+        "rozgar",
+        "बेरोजगार",
+        "मजदूर",
+        "labour",
+        "labor",
+        "dihari",
+        "दिहाड़ी",
+    ],
+    "employee": [
+        "salaried",
+        "private job",
+        "government employee",
+        "job holder",
+        "नौकरी",
+        "नौकर",
+        "teacher",
+        "शिक्षक",
+        "driver",
+        "ड्राइवर",
+    ],
+}
+
+HI_DISTRICTS = {
+    "जयपुर": "Jaipur",
+    "जोधपुर": "Jodhpur",
+    "उदयपुर": "Udaipur",
+    "कोटा": "Kota",
+    "बीकानेर": "Bikaner",
+    "अजमेर": "Ajmer",
+    "भीलवाड़ा": "Bhilwara",
+    "अलवर": "Alwar",
+    "सीकर": "Sikar",
+    "भरतपुर": "Bharatpur",
+    "पाली": "Pali",
+    "नागौर": "Nagaur",
+    "झुंझुनू": "Jhunjhunu",
+    "बाड़मेर": "Barmer",
+    "जैसलमेर": "Jaisalmer",
+    "बांसवाड़ा": "Banswara",
+    "डूंगरपुर": "Dungarpur",
+    "सिरोही": "Sirohi",
+    "टोंक": "Tonk",
+    "बूंदी": "Bundi",
+    "बारां": "Baran",
+    "झालावाड़": "Jhalawar",
+    "करौली": "Karauli",
+    "धौलपुर": "Dholpur",
+    "राजसमंद": "Rajsamand",
+    "प्रतापगढ़": "Pratapgarh",
+    "हनुमानगढ़": "Hanumangarh",
+    "श्रीगंगानगर": "Sri Ganganagar",
+    "गंगानगर": "Sri Ganganagar",
+    "दौसा": "Dausa",
+    "चित्तौड़गढ़": "Chittorgarh",
+}
+
+RAJASTHAN_DISTRICTS = (
+    "jaipur",
+    "jodhpur",
+    "udaipur",
+    "kota",
+    "bikaner",
+    "ajmer",
+    "bhilwara",
+    "alwar",
+    "sikar",
+    "bharatpur",
+    "pali",
+    "nagaur",
+    "churu",
+    "jhunjhunu",
+    "barmer",
+    "jaisalmer",
+    "banswara",
+    "dungarpur",
+    "sirohi",
+    "tonk",
+    "bundi",
+    "baran",
+    "jhalawar",
+    "karauli",
+    "dholpur",
+    "rajsamand",
+    "pratapgarh",
+    "hanumangarh",
+    "ganganagar",
+    "dausa",
+    "chittorgarh",
+)
+
+STATE_ALIASES = {
+    "राजस्थान": "Rajasthan",
+    "rajasthan": "Rajasthan",
 }
 
 INTENT_PATTERNS = {
@@ -47,7 +155,11 @@ INTENT_PATTERNS = {
         r"\bmy (age|income|state|occupation)\b",
     ],
     "document_query": [r"\b(document|papers|aadhaar|ration card|proof)\b"],
-    "application_help": [r"\b(how (do|to) apply|apply online|application|register)\b"],
+    "application_help": [
+        r"\bhow (?:do i |to )?apply\b",
+        r"\b(apply online|application|register)\b",
+        r"आवेदन",
+    ],
     "benefit_query": [r"\b(benefit|amount|how much|rs\.|rupee|instalment|money)\b"],
     "status_check": [r"\b(status|track|instalment credited|payment received)\b"],
     "comparison": [r"\b(compare|difference between|vs\.?|versus)\b"],
@@ -78,6 +190,210 @@ def _alias_index() -> Dict[str, str]:
     return index
 
 
+def _digits(text: str) -> str:
+    return re.sub(r"(?<=\d)[, ](?=\d)", "", text or "")
+
+
+_MOBILE_LABEL = re.compile(
+    r"(?:mobile|phone|whatsapp|मोबाइल|मोबाइल नंबर|फोन|नंबर|नम्बर)\s*(?:is|hai|है|:)?\s*(?:\+?91[\s-]*)?([6-9]\d{9})\b",
+    re.IGNORECASE,
+)
+_NAME_STOP = {
+    "hello",
+    "hi",
+    "hey",
+    "namaste",
+    "नमस्ते",
+    "farmer",
+    "किसान",
+    "yes",
+    "no",
+    "haan",
+    "हां",
+}
+
+
+def extract_mobile(text: str) -> Optional[str]:
+    raw = text or ""
+    labeled = _MOBILE_LABEL.search(raw)
+    if labeled:
+        return labeled.group(1)
+    compact = re.sub(r"\D", "", raw)
+    if compact.startswith("91") and len(compact) == 12:
+        compact = compact[2:]
+    if re.fullmatch(r"[6-9]\d{9}", compact) and len(re.sub(r"\D", "", raw)) in {10, 12}:
+        return compact
+    return None
+
+
+def extract_citizen_facts(query: str) -> Dict[str, Any]:
+    """Pull name, mobile, age, income, occupation, and place out of one utterance."""
+    raw = _digits(query or "")
+    normalized = _normalize(raw)
+    facts: Dict[str, Any] = {}
+
+    name_match = re.search(
+        r"(?:मेरा नाम|मेरी नाम|my name is)\s+([a-zA-Z\u0900-\u097f][a-zA-Z\u0900-\u097f. ]{1,40}?)(?=\s*(?:,|and|aur|और|है|हूँ|हूं|mobile|मोबाइल|मेरी|मेरा)|$)",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if name_match:
+        name = re.sub(r"\s+", " ", name_match.group(1)).strip(" .")
+        if name and not re.fullmatch(r"\d+", name):
+            facts["full_name"] = name.title() if name.isascii() else name
+
+    mobile = extract_mobile(raw)
+    if mobile:
+        facts["mobile"] = mobile
+
+    age_match = re.search(
+        r"(?:\bage\b|\baged\b|\bumar\b|\bumra\b|उम्र|आयु|\byears?\s+old\b)\s*(?:is|of|hai|है)?\s*(\d{1,3})\b",
+        normalized,
+    )
+    if not age_match:
+        age_match = re.search(
+            r"\b(\d{1,3})\s*(?:years?|yrs|saal|varsh|वर्ष|साल)(?:\s*(?:old|का|की|के))?",
+            normalized,
+        )
+    if not age_match:
+        age_match = re.search(r"(?:i am|i m|i'm|मैं)\s+(\d{1,3})\b", normalized)
+    if age_match:
+        age = int(age_match.group(1))
+        if 1 <= age <= 120:
+            facts["age"] = age
+
+    income_match = re.search(
+        r"(?:\bincome\b|\bsalary\b|\baay\b|आय|कमाई|वेतन)\s*(?:is|of|hai|है)?\s*(\d{3,8})\b",
+        normalized,
+    )
+    if income_match:
+        facts["income"] = int(income_match.group(1))
+    else:
+        lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\b", normalized)
+        thousand = re.search(r"(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)\b", normalized)
+        if lakh:
+            facts["income"] = int(float(lakh.group(1)) * 100000)
+        elif thousand:
+            facts["income"] = int(float(thousand.group(1)) * 1000)
+
+    for canonical, aliases in OCCUPATION_ALIASES.items():
+        if any(alias in normalized for alias in aliases):
+            facts["occupation"] = canonical
+            break
+    if any(token in normalized for token in ("जमीन", "भूमि", "land", "acre", "bigha", "बीघा", "खेत")):
+        facts["has_land"] = True
+        facts.setdefault("occupation", "farmer")
+
+    for alias, state in STATE_ALIASES.items():
+        if alias in normalized:
+            facts["state"] = state
+            break
+    if "state" not in facts:
+        for candidate in INDIAN_STATES:
+            if candidate.lower() in normalized:
+                facts["state"] = candidate
+                break
+
+    live = re.search(
+        r"(?:live in|from|in|जिला|में रहता|में रहती|में रहते|का रहने वाला|की रहने वाली)\s+([a-zA-Z\u0900-\u097f]{3,})",
+        normalized,
+    )
+    if live:
+        place = live.group(1)
+        for token, name in HI_DISTRICTS.items():
+            if token in place or token in normalized:
+                facts["district"] = name
+                facts.setdefault("state", "Rajasthan")
+                break
+
+    for token, name in HI_DISTRICTS.items():
+        if token in normalized:
+            facts["district"] = name
+            facts.setdefault("state", "Rajasthan")
+            break
+    if "district" not in facts:
+        for district in RAJASTHAN_DISTRICTS:
+            if re.search(rf"\b{district}\b", normalized):
+                facts["district"] = district.title() if district != "ganganagar" else "Sri Ganganagar"
+                facts.setdefault("state", "Rajasthan")
+                break
+
+    return facts
+
+
+def fill_from_prompt(query: str, last_asked: Optional[str]) -> Dict[str, Any]:
+    """Use the last question so a short reply still fills that field."""
+    facts = extract_citizen_facts(query)
+    if not last_asked:
+        return facts
+    compact = _normalize(_digits(query or ""))
+    if not compact:
+        return facts
+    if last_asked == "name" and not facts.get("full_name"):
+        name = re.sub(r"\s+", " ", (query or "").strip())
+        name = re.sub(r"^(?:i am|i'm|mera naam|मेरा नाम)\s+", "", name, flags=re.IGNORECASE)
+        name = re.sub(r"\s+है$", "", name)
+        lowered = name.lower()
+        if (
+            2 <= len(name) <= 40
+            and not re.search(r"\d", name)
+            and lowered not in _NAME_STOP
+            and not re.search(r"\b(farmer|income|scheme|yojana)\b", lowered)
+        ):
+            facts["full_name"] = name.title() if name.isascii() else name
+    elif last_asked == "mobile" and not facts.get("mobile"):
+        mobile = extract_mobile(query or "")
+        if not mobile:
+            compact = re.sub(r"\D", "", query or "")
+            if compact.startswith("91") and len(compact) == 12:
+                compact = compact[2:]
+            if re.fullmatch(r"[6-9]\d{9}", compact):
+                mobile = compact
+        if mobile:
+            facts["mobile"] = mobile
+    elif last_asked == "age" and facts.get("age") is None:
+        match = re.search(r"\b(\d{1,3})\b", compact)
+        if match:
+            age = int(match.group(1))
+            if 1 <= age <= 120:
+                facts["age"] = age
+    elif last_asked == "income" and facts.get("income") is None:
+        lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\b", compact)
+        thousand = re.search(r"(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)\b", compact)
+        number = re.search(r"\b(\d{3,8})\b", compact)
+        if lakh:
+            facts["income"] = int(float(lakh.group(1)) * 100000)
+        elif thousand:
+            facts["income"] = int(float(thousand.group(1)) * 1000)
+        elif number:
+            facts["income"] = int(number.group(1))
+    elif last_asked == "occupation" and not facts.get("occupation"):
+        for canonical, aliases in OCCUPATION_ALIASES.items():
+            if any(alias in compact for alias in aliases):
+                facts["occupation"] = canonical
+                break
+        if not facts.get("occupation") and len(compact) >= 2:
+            facts["occupation"] = "self-employed"
+            facts["occupation_note"] = compact[:40]
+    elif last_asked == "location" and not (facts.get("district") or facts.get("state")):
+        place = compact[:40]
+        for token, name in HI_DISTRICTS.items():
+            if token in compact:
+                facts["district"] = name
+                facts["state"] = "Rajasthan"
+                break
+        if "district" not in facts:
+            for district in RAJASTHAN_DISTRICTS:
+                if district in compact:
+                    facts["district"] = district.title() if district != "ganganagar" else "Sri Ganganagar"
+                    facts["state"] = "Rajasthan"
+                    break
+        if "district" not in facts and place:
+            facts["district"] = place.title() if place.isascii() else place
+            facts["state"] = "Rajasthan"
+    return facts
+
+
 def parse_query(query: str, user_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Extract intent, scheme mentions, occupation, state, and category."""
     raw = query or ""
@@ -91,19 +407,14 @@ def parse_query(query: str, user_profile: Optional[Dict[str, Any]] = None) -> Di
         if alias in normalized and alias_index[alias] not in mentioned_ids:
             mentioned_ids.append(alias_index[alias])
 
-    occupation = profile.get("occupation")
-    if not occupation:
-        for canonical, aliases in OCCUPATION_ALIASES.items():
-            if any(alias in normalized for alias in aliases):
-                occupation = canonical
-                break
-
-    state = profile.get("state")
-    if not state:
-        for candidate in INDIAN_STATES:
-            if candidate.lower() in normalized:
-                state = candidate
-                break
+    facts = extract_citizen_facts(raw)
+    occupation = facts.get("occupation") or profile.get("occupation")
+    state = facts.get("state") or profile.get("state")
+    age = facts.get("age") if facts.get("age") is not None else profile.get("age")
+    income = facts.get("income") if facts.get("income") is not None else profile.get("income")
+    district = facts.get("district") or profile.get("district")
+    full_name = facts.get("full_name") or profile.get("full_name")
+    mobile = facts.get("mobile") or profile.get("mobile")
 
     category = None
     for candidate in SCHEME_CATEGORIES:
@@ -134,6 +445,12 @@ def parse_query(query: str, user_profile: Optional[Dict[str, Any]] = None) -> Di
         "scheme_ids": mentioned_ids,
         "occupation": occupation,
         "state": state,
+        "age": age,
+        "income": income,
+        "district": district,
+        "full_name": full_name,
+        "mobile": mobile,
+        "has_land": facts.get("has_land") if facts.get("has_land") is not None else profile.get("has_land"),
         "category": category,
         "normalized_query": normalized,
         "entities": {
@@ -141,5 +458,10 @@ def parse_query(query: str, user_profile: Optional[Dict[str, Any]] = None) -> Di
             "category": category,
             "state": state,
             "occupation": occupation,
+            "age": age,
+            "income": income,
+            "district": district,
+            "full_name": full_name,
+            "mobile": mobile,
         },
     }
