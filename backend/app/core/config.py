@@ -65,8 +65,9 @@ class Settings(BaseSettings):
 
     # Sarvam AI (Indian languages STT/TTS/Translation)
     sarvam_api_key: str = ""
-    sarvam_stt_model: str = "saarika:v2"
-    sarvam_tts_model: str = "bulbul:v2"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_tts_model: str = "bulbul:v3"
+    sarvam_tts_speaker: str = "priya"
     sarvam_translate_model: str = "mayura:v1"
 
     # Supabase (optional — only needed for scheme catalog / analytics features)

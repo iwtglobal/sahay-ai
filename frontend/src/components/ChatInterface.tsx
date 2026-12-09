@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
-import { ArrowUp, CircleNotch } from "@phosphor-icons/react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, CircleNotch, Microphone, PhoneDisconnect, Stop } from "@phosphor-icons/react";
 import Image from "next/image";
 import { ChatMessage, ChatResponse, SchemeCard, SchemeDocument, UserProfile } from "@/types";
 import { sendMessage as sendChatMessage, trackActivity } from "@/lib/api";
 import { useLanguage } from "./LanguageProvider";
 import { chatCopy } from "@/lib/chatCopy";
-import { VoiceInputButton, synthesizeSpeech } from "./VoiceInput";
+import { synthesizeSpeech, useVoiceInput } from "./VoiceInput";
 import { LanguageSelector, LANGUAGES } from "./LanguageSelector";
 
 interface Message extends ChatMessage {
@@ -68,6 +68,39 @@ function dedupeSchemes(schemes: SchemeCard[]) {
 const LINK_PATTERN =
   /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s]+)/gi;
 
+function speakableText(content: string) {
+  const spoken = content
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[•·]+/g, "")
+    .replace(/₹\s*/g, "")
+    .replace(/[#*_`]/g, "")
+    .replace(/\n+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (!/[\p{L}\p{N}]/u.test(spoken)) return "";
+  return spoken;
+}
+
+function ttsChunks(content: string, max = 1400) {
+  const spoken = speakableText(content);
+  if (spoken.length <= max) return spoken ? [spoken] : [];
+  const parts = spoken.split(/(?<=[।.!?])\s+/);
+  const chunks: string[] = [];
+  let buffer = "";
+  for (const part of parts) {
+    const next = buffer ? `${buffer} ${part}` : part;
+    if (next.length > max && buffer) {
+      chunks.push(buffer);
+      buffer = part;
+    } else {
+      buffer = next;
+    }
+  }
+  if (buffer) chunks.push(buffer);
+  return chunks.filter(Boolean);
+}
+
 function renderMessageContent(content: string) {
   const lines = content.split("\n");
   return lines.map((line, lineIndex) => {
@@ -115,13 +148,23 @@ export function ChatInterface() {
   const [profile, setProfile] = useState<UserProfile>({});
   const [dialect, setDialect] = useState<string>("hi");
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceLive, setVoiceLive] = useState(false);
+  const [showTypeBox, setShowTypeBox] = useState(false);
   const profileRef = useRef<UserProfile>({});
   const heardRef = useRef("");
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const voiceLiveRef = useRef(false);
+  const loadingRef = useRef(false);
+  const speakGenRef = useRef(0);
+  const listenTimerRef = useRef<number | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+  const startRecordingRef = useRef<() => Promise<void>>(async () => {});
+  const sendMessageRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   const copy = chatCopy(language);
+  const speechLanguage = language === "en" ? "en" : "hi";
 
   useEffect(() => {
     const native = LANGUAGES.find((item) => item.code === language)?.nativeName ?? language;
@@ -147,20 +190,87 @@ export function ChatInterface() {
     return () => {
       ttsAudioRef.current?.pause();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (listenTimerRef.current) window.clearTimeout(listenTimerRef.current);
     };
   }, []);
 
-  const stopSpeaking = () => {
+  const stopSpeaking = useCallback(() => {
+    speakGenRef.current += 1;
     if (ttsAudioRef.current) {
       ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = "";
       ttsAudioRef.current = null;
     }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setIsSpeaking(false);
-  };
+  }, []);
+
+  const browserSpeak = (text: string, lang: string) =>
+    new Promise<void>((resolve) => {
+      if (!("speechSynthesis" in window)) {
+        resolve();
+        return;
+      }
+      const locale = lang === "en" ? "en-IN" : "hi-IN";
+      const voices = window.speechSynthesis.getVoices();
+      const female = /female|anushka|heera|kalpana|lekha|samantha|moira|zira|susan|karen|veena|nicky|google/i;
+      const match =
+        voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.toLowerCase()) && female.test(voice.name)) ||
+        voices.find((voice) => voice.lang.toLowerCase().startsWith(lang) && female.test(voice.name)) ||
+        voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.toLowerCase()));
+      if (lang !== "en" && !match) {
+        resolve();
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = locale;
+      utterance.pitch = 1.05;
+      utterance.rate = 0.92;
+      if (match) utterance.voice = match;
+      utterance.onend = () => resolve();
+      utterance.onerror = () => resolve();
+      window.speechSynthesis.speak(utterance);
+    });
+
+  const playReply = useCallback(
+    async (text: string, lang: string) => {
+      const gen = ++speakGenRef.current;
+      const chunks = ttsChunks(text);
+      if (!chunks.length) return;
+      setIsSpeaking(true);
+      try {
+        for (const chunk of chunks) {
+          if (gen !== speakGenRef.current) return;
+          try {
+            const audioUrl = await synthesizeSpeech(chunk, lang);
+            if (gen !== speakGenRef.current) {
+              URL.revokeObjectURL(audioUrl);
+              return;
+            }
+            await new Promise<void>((resolve, reject) => {
+              const audio = new Audio(audioUrl);
+              ttsAudioRef.current = audio;
+              audio.onended = () => {
+                URL.revokeObjectURL(audioUrl);
+                resolve();
+              };
+              audio.onerror = () => reject(new Error("audio"));
+              void audio.play().catch(reject);
+            });
+          } catch {
+            if (gen !== speakGenRef.current) return;
+            await browserSpeak(chunk, lang);
+          }
+        }
+      } finally {
+        if (gen === speakGenRef.current) setIsSpeaking(false);
+      }
+    },
+    [],
+  );
 
   const sendMessage = async (text: string) => {
-    if (!text.trim() || isLoading) return;
+    if (!text.trim() || loadingRef.current) return;
     const userMessage: Message = {
       role: "user",
       content: text,
@@ -169,11 +279,11 @@ export function ChatInterface() {
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setVoiceError("");
+    loadingRef.current = true;
     setIsLoading(true);
 
     try {
-      const speechLanguage = language === "en" ? "en" : "hi";
-      const data = (await sendChatMessage(text, sessionId || undefined, speechLanguage, {
+      const data = (await sendChatMessage(text, sessionIdRef.current || undefined, speechLanguage, {
         ...profileRef.current,
         language: speechLanguage,
         dialect: speechLanguage === "hi" ? dialect : undefined,
@@ -183,7 +293,10 @@ export function ChatInterface() {
         profileRef.current = next;
         setProfile(next);
       }
-      if (!sessionId) setSessionId(data.session_id);
+      if (!sessionIdRef.current) {
+        sessionIdRef.current = data.session_id;
+        setSessionId(data.session_id);
+      }
       void trackActivity({
         kind: "chat",
         title: text.slice(0, 80),
@@ -202,27 +315,11 @@ export function ChatInterface() {
         },
       ]);
 
-      if (data.message) {
-        const responseLang = data.response_language || language || "en";
-        if (responseLang !== "en") {
-          try {
-            const audioUrl = await synthesizeSpeech(data.message, responseLang);
-            stopSpeaking();
-            const audio = new Audio(audioUrl);
-            audio.onended = () => setIsSpeaking(false);
-            ttsAudioRef.current = audio;
-            setIsSpeaking(true);
-            await audio.play();
-          } catch {
-            setIsSpeaking(false);
-          }
-        } else if ("speechSynthesis" in window) {
-          stopSpeaking();
-          const utterance = new SpeechSynthesisUtterance(data.message);
-          utterance.lang = "en-IN";
-          utterance.onstart = () => setIsSpeaking(true);
-          utterance.onend = () => setIsSpeaking(false);
-          window.speechSynthesis.speak(utterance);
+      if (voiceLiveRef.current) {
+        const spoken = (data.spoken_text || data.message || "").trim();
+        if (spoken) {
+          const responseLang = data.response_language === "en" ? "en" : "hi";
+          await playReply(spoken, responseLang);
         }
       }
     } catch {
@@ -235,8 +332,88 @@ export function ChatInterface() {
         },
       ]);
     } finally {
+      loadingRef.current = false;
       setIsLoading(false);
     }
+    if (voiceLiveRef.current) scheduleListen();
+  };
+
+  sendMessageRef.current = sendMessage;
+
+  const scheduleListen = useCallback(() => {
+    if (listenTimerRef.current) window.clearTimeout(listenTimerRef.current);
+    listenTimerRef.current = window.setTimeout(() => {
+      if (!voiceLiveRef.current || loadingRef.current) return;
+      void startRecordingRef.current();
+    }, 850);
+  }, []);
+
+  const onHeard = useCallback((text: string) => {
+    if (!voiceLiveRef.current) return;
+    const spoken = text.trim();
+    if (!spoken || heardRef.current === spoken) return;
+    heardRef.current = spoken;
+    setVoiceError("");
+    void sendMessageRef.current(spoken);
+  }, []);
+
+  const { isRecording, isProcessing, toggleRecording, startRecording, stopRecording } =
+    useVoiceInput({
+      language: speechLanguage,
+      silenceMs: 1600,
+      onTranscription: onHeard,
+      onError: setVoiceError,
+      onMissed: () => {
+        if (voiceLiveRef.current && !loadingRef.current) scheduleListen();
+      },
+      onStateChange: (state) => {
+        setVoiceState(state);
+        if (state === "recording") heardRef.current = "";
+        if (state !== "idle") setVoiceError("");
+      },
+    });
+
+  startRecordingRef.current = startRecording;
+
+  const endVoice = () => {
+    voiceLiveRef.current = false;
+    setVoiceLive(false);
+    if (listenTimerRef.current) window.clearTimeout(listenTimerRef.current);
+    stopSpeaking();
+    if (isRecording) stopRecording();
+  };
+
+  const startVoice = async () => {
+    stopSpeaking();
+    voiceLiveRef.current = true;
+    setVoiceLive(true);
+    setShowTypeBox(false);
+    setVoiceError("");
+    const greeting = copy.voiceGreeting || "";
+    if (greeting && messages.length === 0) {
+      setMessages([
+        {
+          role: "assistant",
+          content: greeting,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      await playReply(greeting, speechLanguage);
+    }
+    if (voiceLiveRef.current) scheduleListen();
+  };
+
+  const onOrbClick = () => {
+    if (!voiceLive) {
+      void startVoice();
+      return;
+    }
+    if (isSpeaking) {
+      stopSpeaking();
+      void startRecording();
+      return;
+    }
+    toggleRecording();
   };
 
   return (
@@ -279,7 +456,7 @@ export function ChatInterface() {
         </p>
       )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto pb-32" aria-live="polite">
+      <div className="flex-1 space-y-4 overflow-y-auto pb-32">
         {messages.length === 0 && (
           <div className="mx-auto max-w-xl py-6 text-center">
             <div className="relative mx-auto mb-6 h-40 w-40 overflow-hidden rounded-[1.5rem]">
@@ -291,8 +468,61 @@ export function ChatInterface() {
               />
             </div>
             <p className="text-lg font-semibold">{copy.emptyHeadline}</p>
+            <p className="mt-2 text-sm text-[var(--ink-2)]">{copy.voiceHint}</p>
             <p className="mt-2 text-sm text-[var(--ink-2)]">{copy.profileEmpty}</p>
             <p className="mt-2 text-sm text-[var(--ink-2)]">{copy.emptyBody}</p>
+            <div className="mt-6 flex w-full flex-col items-center gap-3">
+              <div className="flex gap-2" role="group" aria-label={copy.selectorAria}>
+                <button
+                  type="button"
+                  aria-pressed={speechLanguage === "hi"}
+                  onClick={() => setLanguage("hi")}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${
+                    speechLanguage === "hi"
+                      ? "border-transparent bg-[var(--cta)] text-[var(--cta-fg)]"
+                      : "border-[var(--line)] text-[var(--ink-2)]"
+                  }`}
+                >
+                  हिन्दी
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={speechLanguage === "en"}
+                  onClick={() => setLanguage("en")}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${
+                    speechLanguage === "en"
+                      ? "border-transparent bg-[var(--cta)] text-[var(--cta-fg)]"
+                      : "border-[var(--line)] text-[var(--ink-2)]"
+                  }`}
+                >
+                  English
+                </button>
+              </div>
+              <button
+                type="button"
+                className={`voice-orb !h-24 !w-24 !min-h-24 !min-w-24 !flex-none ${isProcessing ? "opacity-50" : ""}`}
+                aria-pressed={voiceLive && (isRecording || isSpeaking)}
+                aria-label={copy.voiceStart}
+                onClick={onOrbClick}
+                disabled={isProcessing}
+              >
+                {isProcessing ? (
+                  <CircleNotch size={32} className="animate-spin" />
+                ) : isRecording ? (
+                  <Stop size={32} weight="fill" />
+                ) : (
+                  <Microphone size={32} />
+                )}
+              </button>
+              <p className="text-sm font-semibold">{copy.voiceStart}</p>
+            </div>
+            <button
+              type="button"
+              className="text-xs text-[var(--ink-2)] underline"
+              onClick={() => setShowTypeBox(true)}
+            >
+              {copy.typeInstead}
+            </button>
             <div className="mt-6 grid gap-2 text-left">
               {copy.starters.map((text) => (
                 <button
@@ -384,6 +614,10 @@ export function ChatInterface() {
                 key={reply}
                 type="button"
                 onClick={() => {
+                  if (voiceLive) {
+                    void sendMessage(reply);
+                    return;
+                  }
                   setInput((current) => (current.trim() ? current : reply));
                   inputRef.current?.focus();
                 }}
@@ -396,74 +630,131 @@ export function ChatInterface() {
         </div>
       )}
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          sendMessage(input);
-        }}
-        className="composer glass sticky bottom-3 z-20 mt-auto flex items-center gap-2 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
-      >
-        <VoiceInputButton
-          language={language === "en" ? "en" : "hi"}
-          onTranscription={(text) => {
-            const spoken = text.trim();
-            if (!spoken || heardRef.current === spoken) return;
-            heardRef.current = spoken;
-            setInput((current) => (current.trim() ? `${current.trim()} ${spoken}` : spoken));
-            setVoiceError("");
-            inputRef.current?.focus();
-          }}
-          onError={setVoiceError}
-          onStateChange={(state) => {
-            setVoiceState(state);
-            if (state === "recording") heardRef.current = "";
-            if (state !== "idle") setVoiceError("");
-          }}
-          size="md"
-          idleLabel={copy.speak || "Speak your question"}
-          recordingLabel={copy.stopVoice}
-        />
-        <textarea
-          ref={inputRef}
-          value={input}
-          rows={1}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              sendMessage(input);
+      {messages.length > 0 && (
+        <div className="mt-2 flex w-full flex-col items-center gap-3 pb-4">
+          <div className="flex gap-2" role="group" aria-label={copy.selectorAria}>
+            <button
+              type="button"
+              aria-pressed={speechLanguage === "hi"}
+              onClick={() => setLanguage("hi")}
+              className={`rounded-full border px-3 py-1.5 text-sm ${
+                speechLanguage === "hi"
+                  ? "border-transparent bg-[var(--cta)] text-[var(--cta-fg)]"
+                  : "border-[var(--line)] text-[var(--ink-2)]"
+              }`}
+            >
+              हिन्दी
+            </button>
+            <button
+              type="button"
+              aria-pressed={speechLanguage === "en"}
+              onClick={() => setLanguage("en")}
+              className={`rounded-full border px-3 py-1.5 text-sm ${
+                speechLanguage === "en"
+                  ? "border-transparent bg-[var(--cta)] text-[var(--cta-fg)]"
+                  : "border-[var(--line)] text-[var(--ink-2)]"
+              }`}
+            >
+              English
+            </button>
+          </div>
+          <button
+            type="button"
+            className={`voice-orb !h-24 !w-24 !min-h-24 !min-w-24 !flex-none ${isProcessing ? "opacity-50" : ""}`}
+            aria-pressed={voiceLive && (isRecording || isSpeaking)}
+            aria-label={
+              voiceLive
+                ? isRecording
+                  ? copy.stopVoice
+                  : copy.voiceSpeakNow
+                : copy.voiceStart
             }
-          }}
-          placeholder={
-            voiceState === "recording"
-              ? copy.listening
-              : voiceState === "transcribing"
+            onClick={onOrbClick}
+            disabled={isProcessing && !isSpeaking}
+          >
+            {isProcessing ? (
+              <CircleNotch size={32} className="animate-spin" />
+            ) : voiceLive && (isRecording || isSpeaking) ? (
+              <Stop size={32} weight="fill" />
+            ) : (
+              <Microphone size={32} />
+            )}
+          </button>
+          <p className="text-sm font-semibold">
+            {voiceLive && isSpeaking
+              ? copy.voiceReply
+              : voiceLive && (isProcessing || voiceState === "transcribing")
                 ? copy.transcribing
-                : copy.placeholder
-          }
-          disabled={isLoading}
-          autoComplete="off"
-          className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 shadow-none outline-none focus-visible:shadow-none"
-        />
-        <button
-          type="submit"
-          disabled={isLoading || !input.trim()}
-          className="icon-btn bg-[var(--cta)] text-[var(--cta-fg)] disabled:opacity-40"
-          aria-label={copy.send}
+                : voiceLive && isRecording
+                  ? copy.listening
+                  : voiceLive && isLoading
+                    ? copy.voiceThinking
+                    : voiceLive
+                      ? copy.voiceLive
+                      : copy.voiceStart}
+          </p>
+          {voiceLive && (
+            <button type="button" onClick={endVoice} className="inline-flex items-center gap-1 text-xs underline">
+              <PhoneDisconnect size={14} />
+              {copy.voiceEnd}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(showTypeBox || (!voiceLive && messages.length > 0)) && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            sendMessage(input);
+          }}
+          className="composer glass sticky bottom-3 z-20 mt-auto flex items-center gap-2 pb-[max(0.4rem,env(safe-area-inset-bottom))]"
         >
-          <ArrowUp size={18} />
+          <textarea
+            ref={inputRef}
+            value={input}
+            rows={1}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage(input);
+              }
+            }}
+            placeholder={copy.placeholder}
+            disabled={isLoading}
+            autoComplete="off"
+            className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent py-2.5 shadow-none outline-none focus-visible:shadow-none"
+          />
+          <button
+            type="submit"
+            disabled={isLoading || !input.trim()}
+            className="icon-btn bg-[var(--cta)] text-[var(--cta-fg)] disabled:opacity-40"
+            aria-label={copy.send}
+          >
+            <ArrowUp size={18} />
+          </button>
+        </form>
+      )}
+      {voiceLive && !showTypeBox && (
+        <button
+          type="button"
+          className="pb-3 text-center text-xs text-[var(--ink-2)] underline"
+          onClick={() => setShowTypeBox(true)}
+        >
+          {copy.typeInstead}
         </button>
-      </form>
-      {(isSpeaking || voiceError || voiceState !== "idle") && (
+      )}
+      {(voiceError || (messages.length === 0 && (isSpeaking || voiceState !== "idle"))) && (
         <div className="px-4 pb-3 text-center text-xs text-[var(--ink-2)]">
-          {isSpeaking && (
-              <button type="button" onClick={stopSpeaking} className="underline">
-                {copy.stopVoice}
-              </button>
-            )}
-            {voiceState !== "idle" && (
-              <p>{voiceState === "recording" ? copy.listening : copy.transcribing}</p>
-            )}
+          {messages.length === 0 && isSpeaking && (
+            <button type="button" onClick={stopSpeaking} className="underline">
+              {copy.stopVoice}
+            </button>
+          )}
+          {messages.length === 0 && voiceState !== "idle" && (
+            <p>{voiceState === "recording" ? copy.listening : copy.transcribing}</p>
+          )}
           {voiceError && <p style={{ color: "var(--err)" }}>{voiceError}</p>}
         </div>
       )}

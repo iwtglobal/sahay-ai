@@ -19,6 +19,15 @@ export type ChatChrome = {
   dialectLabel?: string;
   documentsHeading?: string;
   profileEmpty?: string;
+  voiceStart?: string;
+  voiceHint?: string;
+  voiceLive?: string;
+  voiceEnd?: string;
+  voiceGreeting?: string;
+  voiceSpeakNow?: string;
+  voiceThinking?: string;
+  voiceReply?: string;
+  typeInstead?: string;
 };
 
 const COPY: Record<string, ChatChrome> = {
@@ -48,6 +57,16 @@ const COPY: Record<string, ChatChrome> = {
     dialectLabel: "Spoken dialect",
     documentsHeading: "Papers to carry",
     profileEmpty: "Start with your name and mobile number. Then I will ask age, income, work, and place.",
+    voiceStart: "Start voice chat",
+    voiceHint: "Talk in Hindi or English. No typing needed — I listen, answer, then listen again.",
+    voiceLive: "Voice chat on",
+    voiceEnd: "End voice chat",
+    voiceGreeting:
+      "Namaste. I am Rajsaarthi. Please tell me your full name and mobile number, or ask about a scheme.",
+    voiceSpeakNow: "Speak now",
+    voiceThinking: "Finding schemes for you",
+    voiceReply: "Speaking reply",
+    typeInstead: "Or type if you prefer",
   },
   hi: {
     title: "RAJSAARTHI AI से पूछें",
@@ -74,6 +93,16 @@ const COPY: Record<string, ChatChrome> = {
     dialectLabel: "बोली",
     documentsHeading: "साथ रखने वाले कागज़",
     profileEmpty: "पहले अपना नाम और मोबाइल नंबर बताएं। फिर मैं उम्र, आय, काम और जगह पूछूँगा।",
+    voiceStart: "आवाज़ से बात शुरू करें",
+    voiceHint: "हिंदी या अंग्रेज़ी में बोलें। लिखने की ज़रूरत नहीं — मैं सुनूँगा, जवाब दूँगा, फिर फिर सुनूँगा।",
+    voiceLive: "आवाज़ चैट चालू",
+    voiceEnd: "आवाज़ चैट बंद करें",
+    voiceGreeting:
+      "नमस्ते। मैं राजसारथी हूँ। कृपया अपना पूरा नाम और मोबाइल नंबर बताइए, या किसी योजना के बारे में पूछिए।",
+    voiceSpeakNow: "अब बोलिए",
+    voiceThinking: "योजनाएँ ढूँढ रहे हैं",
+    voiceReply: "जवाब बोल रहे हैं",
+    typeInstead: "चाहें तो लिख भी सकते हैं",
   },
   te: {
     title: "RAJSAARTHI AI ని అడగండి",

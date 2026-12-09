@@ -88,11 +88,20 @@ async def transcribe_audio(
 
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
         logger.error(f"Transcription error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/normalize-script")
+async def normalize_script(text: str = Form(...), language: str = Form("hi")):
+    from app.agents.language_agent import get_language_agent
+
+    return {"text": get_language_agent().normalize_spoken_text(text, language)}
 
 
 @router.post("/translate", response_model=TranslationResponse)

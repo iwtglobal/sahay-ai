@@ -25,6 +25,15 @@ logger = logging.getLogger(__name__)
 
 INDIAN_LANGUAGES = {"te", "hi", "ta", "kn", "ml", "or", "bn", "mr", "gu", "pa"}
 
+def clean_transcript(text: Optional[str]) -> str:
+    """Drop empty or punctuation-only STT results so we can retry the listen."""
+    cleaned = " ".join(str(text or "").split())
+    meaningful = "".join(ch for ch in cleaned if ch not in ".,!?;:।-…")
+    if not meaningful.strip():
+        return ""
+    return cleaned
+
+
 SARVAM_LANGUAGE_MAP = {
     "te": "te-IN",
     "hi": "hi-IN",
@@ -54,8 +63,13 @@ class VoiceService:
     def __init__(self):
         settings = get_settings()
         self.sarvam_api_key = configured_secret(settings.sarvam_api_key)
-        self.sarvam_stt_model = settings.sarvam_stt_model
-        self.sarvam_tts_model = settings.sarvam_tts_model
+        self.sarvam_stt_model = settings.sarvam_stt_model or "saaras:v4"
+        if "saarika" in self.sarvam_stt_model.lower() or ":v2" in self.sarvam_stt_model.lower():
+            self.sarvam_stt_model = "saaras:v4"
+        self.sarvam_tts_model = settings.sarvam_tts_model or "bulbul:v3"
+        if "v2" in self.sarvam_tts_model.lower():
+            self.sarvam_tts_model = "bulbul:v3"
+        self.sarvam_tts_speaker = (settings.sarvam_tts_speaker or "priya").lower()
         self.sarvam_translate_model = settings.sarvam_translate_model
 
         self.groq_api_key = configured_secret(settings.groq_api_key)
@@ -157,7 +171,7 @@ class VoiceService:
         content_type: Optional[str] = None,
     ) -> str:
         """
-        Transcribe audio using Sarvam AI saarika.
+        Transcribe audio using Sarvam AI saaras.
 
         Supports: Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada,
                   Malayalam, Marathi, Punjabi, Odia
@@ -169,13 +183,18 @@ class VoiceService:
         audio_io = io.BytesIO(audio_bytes)
         audio_io.name = upload_name
 
-        response = self.sarvam_client.speech_to_text.transcribe(
-            file=audio_io, model=self.sarvam_stt_model, language_code=language_code
-        )
+        kwargs = {
+            "file": audio_io,
+            "model": self.sarvam_stt_model,
+            "language_code": language_code,
+        }
+        if str(self.sarvam_stt_model).startswith("saaras"):
+            kwargs["mode"] = "transcribe"
+        response = self.sarvam_client.speech_to_text.transcribe(**kwargs)
 
         if hasattr(response, "transcript"):
-            return response.transcript
-        return str(response)
+            return clean_transcript(response.transcript)
+        return clean_transcript(str(response))
 
     def transcribe_sarvam_http(
         self,
@@ -197,6 +216,8 @@ class VoiceService:
                 upload_name, media = self._audio_upload(filename, content_type)
                 files = {"file": (upload_name, audio_bytes, media)}
                 data = {"model": self.sarvam_stt_model, "language_code": language_code}
+                if str(self.sarvam_stt_model).startswith("saaras"):
+                    data["mode"] = "transcribe"
                 headers = {"api-subscription-key": self.sarvam_api_key}
 
                 response = client.post(
@@ -209,7 +230,7 @@ class VoiceService:
                 return response.json()
 
         result = _call()
-        return result.get("transcript", "")
+        return clean_transcript(result.get("transcript", ""))
 
     def transcribe_groq(
         self,
@@ -231,11 +252,45 @@ class VoiceService:
         audio_file.name = upload_name
 
         normalized_language = self._normalize_base_language(language)
-        # Whisper expects language codes like "en"; avoid sending unsupported/locale values.
+        if normalized_language in {
+            "hi",
+            "mr",
+            "marwari",
+            "mewari",
+            "dhundhari",
+            "harauti",
+            "shekhawati",
+            "bagri",
+            "wagdi",
+            "mewati",
+            "ur",
+        }:
+            normalized_language = "hi"
+        # Whisper auto-detect often writes Hindi speech in Urdu (Arabic) script.
         groq_language = (
             normalized_language
             if normalized_language
-            in {"en", "es", "fr", "de", "it", "pt", "zh", "ja", "ko", "ru"}
+            in {
+                "en",
+                "es",
+                "fr",
+                "de",
+                "it",
+                "pt",
+                "zh",
+                "ja",
+                "ko",
+                "ru",
+                "hi",
+                "bn",
+                "ta",
+                "te",
+                "mr",
+                "gu",
+                "kn",
+                "ml",
+                "pa",
+            }
             else None
         )
 
@@ -247,8 +302,8 @@ class VoiceService:
         )
         # Groq may return plain text string for response_format="text".
         if isinstance(result, str):
-            return result
-        return getattr(result, "text", str(result))
+            return clean_transcript(result)
+        return clean_transcript(getattr(result, "text", str(result)))
 
     def transcribe(
         self,
@@ -273,14 +328,24 @@ class VoiceService:
         lang = self._map_language(language_code)
         base_lang = self._normalize_base_language(language_code)
 
+        text = ""
         if self._sarvam_usable and self._is_indian_language(language_code):
             try:
                 if self.sarvam_client:
-                    return self.transcribe_sarvam(
-                        audio_bytes, lang, filename=filename, content_type=content_type
-                    )
-                if self.sarvam_api_key:
-                    return self.transcribe_sarvam_http(
+                    try:
+                        text = self.transcribe_sarvam(
+                            audio_bytes, lang, filename=filename, content_type=content_type
+                        )
+                    except Exception as sdk_exc:
+                        if self._auth_failed(sdk_exc):
+                            raise
+                        logger.warning(f"Sarvam SDK STT failed: {sdk_exc}, trying HTTP")
+                        if self.sarvam_api_key:
+                            text = self.transcribe_sarvam_http(
+                                audio_bytes, lang, filename=filename, content_type=content_type
+                            )
+                elif self.sarvam_api_key:
+                    text = self.transcribe_sarvam_http(
                         audio_bytes, lang, filename=filename, content_type=content_type
                     )
             except Exception as e:
@@ -290,9 +355,9 @@ class VoiceService:
                 else:
                     logger.warning(f"Sarvam STT failed: {e}, falling back to Groq")
 
-        if self._groq_usable:
+        if not text and self._groq_usable:
             try:
-                return self.transcribe_groq(
+                text = self.transcribe_groq(
                     audio_bytes, base_lang, filename=filename, content_type=content_type
                 )
             except Exception as e:
@@ -302,10 +367,46 @@ class VoiceService:
                 else:
                     logger.warning(f"Groq STT failed: {e}")
 
-        raise RuntimeError(
-            "Cloud speech is unavailable. Use This phone, or set a valid "
-            "SARVAM_API_KEY or GROQ_API_KEY."
-        )
+        if not text:
+            if not self._sarvam_usable and not self._groq_usable:
+                raise RuntimeError(
+                    "Cloud speech is unavailable. Use This phone, or set a valid "
+                    "SARVAM_API_KEY or GROQ_API_KEY."
+                )
+            raise ValueError("No speech was recognised. Try again.")
+
+        try:
+            from app.agents.language_agent import get_language_agent
+
+            return get_language_agent().normalize_spoken_text(text, base_lang or language_code)
+        except Exception:
+            return text
+
+    def _female_speaker(self) -> str:
+        model = (self.sarvam_tts_model or "").lower()
+        speaker = self.sarvam_tts_speaker
+        if "v3" in model:
+            return speaker if speaker in {
+                "ritu", "priya", "neha", "pooja", "simran", "kavya",
+                "ishita", "shreya", "roopa", "tanya", "shruti", "suhani", "kavitha",
+            } else "priya"
+        if "v4" in model:
+            return speaker if "_" in speaker else "simran_hi_conversational"
+        return speaker if speaker in {"anushka", "manisha", "vidya", "arya"} else "anushka"
+
+    def _audio_from_tts(self, response) -> bytes:
+        audios = getattr(response, "audios", None)
+        if audios:
+            return base64.b64decode(audios[0])
+        if hasattr(response, "audio"):
+            return base64.b64decode(response.audio)
+        if isinstance(response, dict):
+            items = response.get("audios") or []
+            if items:
+                return base64.b64decode(items[0])
+            if response.get("audio"):
+                return base64.b64decode(response["audio"])
+        return base64.b64decode(str(response))
 
     def text_to_speech(
         self,
@@ -316,29 +417,43 @@ class VoiceService:
         """
         Convert text to speech using Sarvam AI.
 
-        Args:
-            text: Text to convert
-            language_code: Target language (e.g., 'te-IN', 'hi-IN')
-            voice_style: 'formal', 'conversational', or 'storytelling'
-
-        Returns:
-            Audio bytes (MP3 format)
+        Soft female Hindi/English voice on bulbul:v3 (Priya).
         """
-        if self.sarvam_client is None:
+        spoken = " ".join((text or "").split())
+        if not spoken:
+            raise ValueError("Empty text")
+        speaker = self._female_speaker()
+        model = self.sarvam_tts_model
+        if self.sarvam_client is not None:
+            try:
+                response = self.sarvam_client.text_to_speech.convert(
+                    text=spoken,
+                    language_code=language_code,
+                    model=model,
+                    speaker=speaker,
+                    pace=0.9,
+                )
+                return self._audio_from_tts(response)
+            except Exception as e:
+                logger.warning(f"Sarvam SDK TTS failed: {e}, trying HTTP")
+
+        if not self.sarvam_api_key:
             raise RuntimeError("Sarvam client not initialized")
 
-        response = self.sarvam_client.text_to_speech.convert(
-            text=text,
-            language_code=language_code,
-            model=self.sarvam_tts_model,
-            voice_style=voice_style,
-        )
-
-        if hasattr(response, "audio"):
-            return base64.b64decode(response.audio)
-
-        audio_b64 = str(response)
-        return base64.b64decode(audio_b64)
+        with httpx.Client(timeout=30.0) as client:
+            response = client.post(
+                "https://api.sarvam.ai/text-to-speech",
+                headers={"api-subscription-key": self.sarvam_api_key},
+                json={
+                    "text": spoken[:1400],
+                    "language_code": language_code,
+                    "speaker": speaker,
+                    "model": model,
+                    "pace": 0.9,
+                },
+            )
+            response.raise_for_status()
+            return self._audio_from_tts(response.json())
 
     def translate(self, text: str, source_language: str, target_language: str) -> str:
         """

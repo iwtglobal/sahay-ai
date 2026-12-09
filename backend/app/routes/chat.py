@@ -111,6 +111,9 @@ class ChatResponse(BaseModel):
     )
     user_profile: Optional[dict] = None
     guide_stage: Optional[str] = None
+    spoken_text: Optional[str] = Field(
+        None, description="Short line to speak; the on-screen message can be longer"
+    )
     timestamp: str = Field(..., description="Response timestamp")
 
 
@@ -150,17 +153,18 @@ async def send_message(request: ChatRequest):
         orchestrator = get_orchestrator()
 
         detected_lang = request.language
-        if request.language == "auto":
-            from app.agents.language_agent import get_language_agent
+        from app.agents.language_agent import get_language_agent
 
-            lang_agent = get_language_agent()
-            detected_lang = lang_agent.detect_language(request.message)
+        lang_agent = get_language_agent()
+        query = lang_agent.normalize_spoken_text(request.message, request.language)
+        if request.language == "auto":
+            detected_lang = lang_agent.detect_language(query)
 
         if detected_lang not in SUPPORTED_LANGUAGES:
             detected_lang = "en"
 
         result = await orchestrator.process(
-            query=request.message,
+            query=query,
             language=detected_lang,
             session_id=session_id,
             user_profile=request.user_profile,
@@ -206,6 +210,7 @@ async def send_message(request: ChatRequest):
             suggested_questions=suggested_questions,
             user_profile=result.get("user_profile"),
             guide_stage=result.get("guide_stage"),
+            spoken_text=result.get("spoken_text"),
             timestamp=datetime.utcnow().isoformat(),
         )
 

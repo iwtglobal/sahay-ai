@@ -98,7 +98,7 @@ export function EligibilityForm({
                 autoComplete="name"
                 value={formData.full_name}
                 onChange={(event) => onChange({ ...formData, full_name: event.target.value })}
-                placeholder="Sohan Soni"
+                placeholder="Shahid Khan"
                 required
               />
             </div>

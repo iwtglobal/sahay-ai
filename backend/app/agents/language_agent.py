@@ -11,6 +11,7 @@ Author: Jagadeep Mamidi
 """
 
 import logging
+import re
 from functools import lru_cache
 from typing import Dict, Optional
 
@@ -24,6 +25,62 @@ settings = get_settings()
 
 # Make language detection deterministic
 DetectorFactory.seed = 0
+
+ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF]")
+DEVANAGARI_LANGS = {"hi", "mr", "ne"}
+WHISPER_URDU_AS_HINDI = {"ur", "ar", "fa"}
+
+_URDU_LETTERS = str.maketrans(
+    {
+        "ا": "ा",
+        "آ": "आ",
+        "ب": "ब",
+        "پ": "प",
+        "ت": "त",
+        "ٹ": "ट",
+        "ث": "स",
+        "ج": "ज",
+        "چ": "च",
+        "ح": "ह",
+        "خ": "ख",
+        "د": "द",
+        "ڈ": "ड",
+        "ذ": "ज़",
+        "ر": "र",
+        "ڑ": "ड़",
+        "ز": "ज़",
+        "ژ": "झ़",
+        "س": "स",
+        "ش": "श",
+        "ص": "स",
+        "ض": "ज़",
+        "ط": "त",
+        "ظ": "ज़",
+        "ع": "अ",
+        "غ": "ग़",
+        "ف": "फ",
+        "ق": "क़",
+        "ک": "क",
+        "گ": "ग",
+        "ل": "ल",
+        "م": "म",
+        "ن": "न",
+        "ں": "ं",
+        "و": "व",
+        "ہ": "ह",
+        "ھ": "ह",
+        "ء": "",
+        "ی": "य",
+        "ے": "े",
+        "ئ": "य",
+        "ؤ": "ओ",
+        "ۀ": "ह",
+        "ۃ": "ह",
+        "؟": "?",
+        "،": ",",
+        "۔": "।",
+    }
+)
 
 
 # Language code mapping for different services
@@ -76,6 +133,9 @@ class LanguageAgent:
 
         try:
             detected = detect(text)
+
+            if detected in WHISPER_URDU_AS_HINDI or ARABIC_SCRIPT.search(text):
+                return "hi"
 
             # Map detected language to supported language
             if detected in SUPPORTED_LANGUAGES:
@@ -266,6 +326,38 @@ class LanguageAgent:
 
         # If more than 2 Hindi patterns found, likely Hinglish
         return matches >= 2
+
+    def looks_arabic_script(self, text: str) -> bool:
+        return bool(text and ARABIC_SCRIPT.search(text))
+
+    def to_devanagari(self, text: str) -> str:
+        """Write Urdu/Arabic-script Hindi as Devanagari."""
+        if not text or not self.looks_arabic_script(text):
+            return text
+        try:
+            converted = self._get_translator("ur", "hi").translate(text)
+            if converted and not self.looks_arabic_script(converted):
+                return converted
+        except Exception as exc:
+            logger.warning("Urdu to Hindi conversion failed: %s", exc)
+        return text.translate(_URDU_LETTERS)
+
+    def normalize_spoken_text(self, text: str, language: Optional[str] = None) -> str:
+        lang = (language or "").split("-")[0].lower()
+        if lang in DEVANAGARI_LANGS or lang in {
+            "marwari",
+            "mewari",
+            "dhundhari",
+            "harauti",
+            "shekhawati",
+            "bagri",
+            "wagdi",
+            "mewati",
+        }:
+            return self.to_devanagari(text)
+        if self.looks_arabic_script(text):
+            return self.to_devanagari(text)
+        return text
 
     def normalize_query(self, text: str) -> str:
         """

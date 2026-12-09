@@ -194,6 +194,145 @@ def _digits(text: str) -> str:
     return re.sub(r"(?<=\d)[, ](?=\d)", "", text or "")
 
 
+HI_SMALL = {
+    "शून्य": 0,
+    "एक": 1,
+    "दो": 2,
+    "तीन": 3,
+    "चार": 4,
+    "पांच": 5,
+    "पाँच": 5,
+    "छह": 6,
+    "छः": 6,
+    "सात": 7,
+    "आठ": 8,
+    "नौ": 9,
+    "दस": 10,
+    "ग्यारह": 11,
+    "बारह": 12,
+    "तेरह": 13,
+    "चौदह": 14,
+    "पंद्रह": 15,
+    "सोलह": 16,
+    "सत्रह": 17,
+    "अठारह": 18,
+    "उन्नीस": 19,
+    "बीस": 20,
+    "इक्कीस": 21,
+    "बाईस": 22,
+    "तेईस": 23,
+    "चौबीस": 24,
+    "पच्चीस": 25,
+    "छब्बीस": 26,
+    "सत्ताईस": 27,
+    "अट्ठाईस": 28,
+    "उनतीस": 29,
+    "तीस": 30,
+    "इकतीस": 31,
+    "बत्तीस": 32,
+    "तैंतीस": 33,
+    "चौंतीस": 34,
+    "पैंतीस": 35,
+    "पैतीस": 35,
+    "छत्तीस": 36,
+    "सैंतीस": 37,
+    "अड़तीस": 38,
+    "उनतालीस": 39,
+    "चालीस": 40,
+    "इकतालीस": 41,
+    "बयालीस": 42,
+    "तैंतालीस": 43,
+    "चौवालीस": 44,
+    "पैंतालीस": 45,
+    "पैंतालिस": 45,
+    "छियालीस": 46,
+    "सैंतालीस": 47,
+    "अड़तालीस": 48,
+    "उनचास": 49,
+    "पचास": 50,
+    "इक्यावन": 51,
+    "बावन": 52,
+    "तिरपन": 53,
+    "चौवन": 54,
+    "पचपन": 55,
+    "छप्पन": 56,
+    "सत्तावन": 57,
+    "अट्ठावन": 58,
+    "उनसठ": 59,
+    "साठ": 60,
+    "इकसठ": 61,
+    "बासठ": 62,
+    "तिरसठ": 63,
+    "चौंसठ": 64,
+    "पैंसठ": 65,
+    "छियासठ": 66,
+    "सड़सठ": 67,
+    "अड़सठ": 68,
+    "उनहत्तर": 69,
+    "सत्तर": 70,
+    "इकहत्तर": 71,
+    "बहत्तर": 72,
+    "तिहत्तर": 73,
+    "चौहत्तर": 74,
+    "पचहत्तर": 75,
+    "छिहत्तर": 76,
+    "सतहत्तर": 77,
+    "अठहत्तर": 78,
+    "उनासी": 79,
+    "अस्सी": 80,
+    "इक्यासी": 81,
+    "बयासी": 82,
+    "तिरासी": 83,
+    "चौरासी": 84,
+    "पचासी": 85,
+    "छियासी": 86,
+    "सत्तासी": 87,
+    "अठासी": 88,
+    "नवासी": 89,
+    "नब्बे": 90,
+    "इक्यानवे": 91,
+    "बानवे": 92,
+    "तिरानवे": 93,
+    "चौरानवे": 94,
+    "पंचानवे": 95,
+    "छियानवे": 96,
+    "सत्तानवे": 97,
+    "अट्ठानवे": 98,
+    "निन्यानवे": 99,
+    "सौ": 100,
+}
+
+
+def _replace_hi_numbers(text: str) -> str:
+    out = text or ""
+    for word, value in sorted(HI_SMALL.items(), key=lambda item: len(item[0]), reverse=True):
+        out = re.sub(
+            rf"(?<![\u0900-\u097f]){re.escape(word)}(?![\u0900-\u097f])",
+            str(value),
+            out,
+        )
+    return out
+
+
+def _income_from_text(text: str) -> Optional[int]:
+    both = re.search(
+        r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\s+(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)",
+        text,
+    )
+    if both:
+        return int(float(both.group(1)) * 100000 + float(both.group(2)) * 1000)
+    lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\b", text)
+    thousand = re.search(r"(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)\b", text)
+    if lakh:
+        return int(float(lakh.group(1)) * 100000)
+    if thousand:
+        return int(float(thousand.group(1)) * 1000)
+    number = re.search(r"\b(\d{3,8})\b", text)
+    if number:
+        return int(number.group(1))
+    return None
+
+
 _MOBILE_LABEL = re.compile(
     r"(?:mobile|phone|whatsapp|मोबाइल|मोबाइल नंबर|फोन|नंबर|नम्बर)\s*(?:is|hai|है|:)?\s*(?:\+?91[\s-]*)?([6-9]\d{9})\b",
     re.IGNORECASE,
@@ -228,7 +367,7 @@ def extract_mobile(text: str) -> Optional[str]:
 
 def extract_citizen_facts(query: str) -> Dict[str, Any]:
     """Pull name, mobile, age, income, occupation, and place out of one utterance."""
-    raw = _digits(query or "")
+    raw = _replace_hi_numbers(_digits(query or ""))
     normalized = _normalize(raw)
     facts: Dict[str, Any] = {}
 
@@ -269,12 +408,9 @@ def extract_citizen_facts(query: str) -> Dict[str, Any]:
     if income_match:
         facts["income"] = int(income_match.group(1))
     else:
-        lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\b", normalized)
-        thousand = re.search(r"(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)\b", normalized)
-        if lakh:
-            facts["income"] = int(float(lakh.group(1)) * 100000)
-        elif thousand:
-            facts["income"] = int(float(thousand.group(1)) * 1000)
+        parsed_income = _income_from_text(normalized)
+        if parsed_income:
+            facts["income"] = parsed_income
 
     for canonical, aliases in OCCUPATION_ALIASES.items():
         if any(alias in normalized for alias in aliases):
@@ -326,7 +462,7 @@ def fill_from_prompt(query: str, last_asked: Optional[str]) -> Dict[str, Any]:
     facts = extract_citizen_facts(query)
     if not last_asked:
         return facts
-    compact = _normalize(_digits(query or ""))
+    compact = _normalize(_replace_hi_numbers(_digits(query or "")))
     if not compact:
         return facts
     if last_asked == "name" and not facts.get("full_name"):
@@ -358,15 +494,9 @@ def fill_from_prompt(query: str, last_asked: Optional[str]) -> Dict[str, Any]:
             if 1 <= age <= 120:
                 facts["age"] = age
     elif last_asked == "income" and facts.get("income") is None:
-        lakh = re.search(r"(\d+(?:\.\d+)?)\s*(?:lakh|lac|लाख)\b", compact)
-        thousand = re.search(r"(\d+(?:\.\d+)?)\s*(?:thousand|hazar|हजार)\b", compact)
-        number = re.search(r"\b(\d{3,8})\b", compact)
-        if lakh:
-            facts["income"] = int(float(lakh.group(1)) * 100000)
-        elif thousand:
-            facts["income"] = int(float(thousand.group(1)) * 1000)
-        elif number:
-            facts["income"] = int(number.group(1))
+        parsed_income = _income_from_text(compact)
+        if parsed_income:
+            facts["income"] = parsed_income
     elif last_asked == "occupation" and not facts.get("occupation"):
         for canonical, aliases in OCCUPATION_ALIASES.items():
             if any(alias in compact for alias in aliases):

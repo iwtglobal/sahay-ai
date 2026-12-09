@@ -18,6 +18,15 @@ def isolate_user_db(tmp_path, monkeypatch):
     get_settings.cache_clear()
 
 
+def test_spoken_hindi_numbers_fill_age_and_income():
+    facts = extract_citizen_facts("मेरी उम्र पैंतीस साल है")
+    assert facts["age"] == 35
+    income = extract_citizen_facts("घर की आय एक लाख पचास हजार रुपये है")
+    assert income["income"] == 150000
+    assert fill_from_prompt("पैंतीस", "age")["age"] == 35
+    assert fill_from_prompt("एक लाख पचास हजार", "income")["income"] == 150000
+
+
 def test_one_spoken_reply_fills_age_income_work_and_place():
     facts = extract_citizen_facts(
         "मेरी उम्र 42 साल है, आय 180000 है, मैं किसान हूँ, जयपुर में रहता हूँ"
@@ -92,6 +101,12 @@ def test_chat_asks_only_missing_after_full_hindi_story(monkeypatch):
         numbered = await agent.process("9876543210", language="hi", session_id="sohan-1")
         assert numbered["user_profile"]["mobile"] == "9876543210"
         assert "आय" in numbered["response"]
+        assert "समझ गया:" not in numbered["response"]
+        assert "•" not in numbered["response"]
+        assert "सोहन सोनी जी" in numbered["response"]
+        assert numbered["response"].endswith("?") or "बताइए" in numbered["response"]
+        assert numbered["spoken_text"] == "अब बताइए, आपके घर की सालाना आय कितने रुपये है?"
+        assert "सोहन सोनी जी" not in numbered["spoken_text"]
 
         done = await agent.process("150000", language="hi", session_id="sohan-1")
         assert done["user_profile"]["income"] == 150000

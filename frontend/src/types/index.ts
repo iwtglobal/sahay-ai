@@ -38,6 +38,7 @@ export interface ChatResponse {
     suggested_questions?: string[];
     user_profile?: UserProfile;
     guide_stage?: string;
+    spoken_text?: string;
     timestamp: string;
 }
 

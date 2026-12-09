@@ -68,9 +68,11 @@ function stageIndex(screen: Screen) {
   return 4;
 }
 
-function userToEligibility(user: CitizenUser): EligibilityFormData {
+function userToEligibility(user: CitizenUser, fallbackMobile = ""): EligibilityFormData {
   return {
     ...emptyEligibilityForm(),
+    full_name: user.full_name || "",
+    mobile: user.mobile || fallbackMobile,
     age: user.age ? String(user.age) : "",
     income: user.income ? String(user.income) : "",
     state: user.state || "",
@@ -141,6 +143,7 @@ export default function SignupPage() {
     getCurrentUser()
       .then((data) => {
         setUser(data.user);
+        if (data.user.mobile) setMobile(data.user.mobile);
         setProfile((current) => ({
           ...current,
           full_name: data.user.full_name || "",
@@ -152,13 +155,22 @@ export default function SignupPage() {
           district: data.user.district || "",
           pincode: data.user.pincode || "",
         }));
-        setEligForm(userToEligibility(data.user));
+        setEligForm(userToEligibility(data.user, data.user.mobile || ""));
         const wizard = data.user.wizard;
         if (wizard?.profile) {
           setProfile((current) => ({ ...current, ...wizard.profile }));
         }
         if (wizard?.elig_form) {
-          setEligForm((current) => ({ ...current, ...(wizard.elig_form as EligibilityFormData) }));
+          setEligForm((current) => ({
+            ...current,
+            ...(wizard.elig_form as EligibilityFormData),
+            // Always keep the verified signup mobile
+            mobile: data.user.mobile || current.mobile,
+            full_name:
+              (wizard.elig_form as EligibilityFormData).full_name ||
+              data.user.full_name ||
+              current.full_name,
+          }));
         }
         if (typeof wizard?.elig_step === "number") setEligStep(wizard.elig_step);
         if (data.user.preferred_language) setLanguage(data.user.preferred_language);
@@ -265,6 +277,11 @@ export default function SignupPage() {
       const data = await verifyOtp(mobile, otp);
       setAuthToken(data.access_token);
       setUser(data.user);
+      setEligForm((current) => ({
+        ...current,
+        mobile: data.user.mobile || mobile,
+        full_name: data.user.full_name || current.full_name,
+      }));
       setScreen("profile");
       advanceFurthest("profile");
       await persist("profile");
@@ -304,7 +321,12 @@ export default function SignupPage() {
         preferred_language: language,
       });
       setUser(data.user);
-      setEligForm(userToEligibility(data.user));
+      setEligForm((current) => ({
+        ...userToEligibility(data.user, mobile),
+        mobile: data.user.mobile || mobile || current.mobile,
+        full_name: data.user.full_name || profile.full_name || current.full_name,
+        occupation: current.occupation,
+      }));
       setScreen("aadhaar");
       advanceFurthest("aadhaar");
       await persist("aadhaar");
@@ -325,7 +347,12 @@ export default function SignupPage() {
       const data = await verifyAadhaar(aadhaar, consentAadhaar);
       setUser(data.user);
       setKycPreview(data.kyc);
-      setEligForm(userToEligibility(data.user));
+      setEligForm((current) => ({
+        ...userToEligibility(data.user, mobile),
+        mobile: data.user.mobile || mobile || current.mobile,
+        full_name: data.user.full_name || profile.full_name || current.full_name,
+        occupation: current.occupation,
+      }));
       setScreen("janaadhaar");
       advanceFurthest("janaadhaar");
       await persist("janaadhaar");
@@ -346,11 +373,24 @@ export default function SignupPage() {
       const data = await verifyJanaadhaar(janaadhaar, consentJan);
       setUser(data.user);
       setKycPreview(data.kyc);
-      setEligForm(userToEligibility(data.user));
+      setEligForm((current) => ({
+        ...userToEligibility(data.user, mobile),
+        mobile: data.user.mobile || mobile || current.mobile,
+        full_name: data.user.full_name || profile.full_name || current.full_name,
+        occupation: current.occupation,
+      }));
       setScreen("documents");
       advanceFurthest("documents");
       await persist("documents");
     });
+  };
+
+  const seedEligibilityContact = () => {
+    setEligForm((current) => ({
+      ...current,
+      full_name: current.full_name || profile.full_name || user?.full_name || "",
+      mobile: user?.mobile || mobile || current.mobile,
+    }));
   };
 
   const skipIdentity = (next: Screen, step: string) => {
@@ -376,7 +416,8 @@ export default function SignupPage() {
       setUploads((current) => [...current, `${docType}: ${file.name}`]);
       input.value = "";
       advanceFurthest("documents");
-      await persist("documents");
+      // Persist wizard in the background so upload feels instant
+      void persist("documents").catch(() => undefined);
     });
   };
 
@@ -801,6 +842,7 @@ export default function SignupPage() {
                 setError("Upload at least one document to continue.");
                 return;
               }
+              seedEligibilityContact();
               void run(async () => {
                 setScreen("eligibility");
                 advanceFurthest("eligibility");
@@ -832,9 +874,30 @@ export default function SignupPage() {
             onChange={setEligForm}
             onBack={() => setEligStep((value) => value - 1)}
             onContinue={() => {
-              if (eligStep < 2) {
+              if (eligStep === 0) {
+                const name = (eligForm.full_name || profile.full_name || user?.full_name || "").trim();
+                const phone = user?.mobile || mobile || eligForm.mobile;
+                if (name.length < 2) {
+                  setError("Enter your full name.");
+                  return;
+                }
+                const digits = phone.replace(/\D/g, "");
+                const normalized =
+                  digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : digits.slice(-10);
+                if (!/^[6-9]\d{9}$/.test(normalized)) {
+                  setError("Enter a 10-digit Indian mobile number.");
+                  return;
+                }
+                setEligForm((current) => ({
+                  ...current,
+                  full_name: name,
+                  mobile: normalized,
+                }));
+              }
+              if (eligStep < 3) {
                 const next = eligStep + 1;
                 setEligStep(next);
+                setError("");
                 void persist("eligibility", next);
               } else finishEligibility();
             }}

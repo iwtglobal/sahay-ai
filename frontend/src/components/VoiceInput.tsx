@@ -71,6 +71,83 @@ function speechLocale(language: string) {
   return map[language] || language || "hi-IN";
 }
 
+function hasArabicScript(text: string) {
+  return /[\u0600-\u06FF]/.test(text);
+}
+
+async function toDevanagari(text: string, language: string) {
+  if (!text || language === "en" || !hasArabicScript(text)) return text;
+  try {
+    const formData = new FormData();
+    formData.append("text", text);
+    formData.append("language", language || "hi");
+    const response = await fetch(`${API_BASE_URL}/voice/normalize-script`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!response.ok) return text;
+    const data = await response.json();
+    return data.text || text;
+  } catch {
+    return text;
+  }
+}
+
+function pcmRms(samples: Uint8Array) {
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const centered = (samples[i] - 128) / 128;
+    sum += centered * centered;
+  }
+  return Math.sqrt(sum / samples.length);
+}
+
+function writeWav(pcm: Float32Array, sampleRate: number) {
+  const bytes = new ArrayBuffer(44 + pcm.length * 2);
+  const view = new DataView(bytes);
+  const write = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length * 2, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, pcm.length * 2, true);
+  let offset = 44;
+  for (let i = 0; i < pcm.length; i += 1) {
+    const sample = Math.max(-1, Math.min(1, pcm[i]));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+async function toMonoWav(blob: Blob) {
+  const ctx = new AudioContext();
+  try {
+    const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const rate = 16000;
+    const frames = Math.max(1, Math.floor(decoded.duration * rate));
+    const offline = new OfflineAudioContext(1, frames, rate);
+    const source = offline.createBufferSource();
+    source.buffer = decoded;
+    source.connect(offline.destination);
+    source.start(0);
+    const rendered = await offline.startRendering();
+    return writeWav(rendered.getChannelData(0), rate);
+  } finally {
+    void ctx.close();
+  }
+}
+
 interface UseVoiceInputOptions {
   language: string;
   endpoint?: string;
@@ -78,6 +155,11 @@ interface UseVoiceInputOptions {
   onTranscription: (text: string) => void;
   onError?: (error: string) => void;
   onStateChange?: (state: "idle" | "recording" | "transcribing") => void;
+  /** Called when a listen turn ended with no usable speech. */
+  onMissed?: () => void;
+  /** End the turn after this much silence (ms). 0 keeps tap-to-stop. */
+  silenceMs?: number;
+  maxMs?: number;
 }
 
 export function useVoiceInput({
@@ -87,6 +169,9 @@ export function useVoiceInput({
   onTranscription,
   onError,
   onStateChange,
+  onMissed,
+  silenceMs = 0,
+  maxMs = 20000,
 }: UseVoiceInputOptions) {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -96,10 +181,30 @@ export function useVoiceInput({
   const speechRef = useRef<BrowserSpeech | null>(null);
   const transcriptRef = useRef("");
   const stopRequestedRef = useRef(false);
+  const vadCleanupRef = useRef<(() => void) | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
+  const busyRef = useRef(false);
+
+  const clearVad = () => {
+    vadCleanupRef.current?.();
+    vadCleanupRef.current = null;
+    if (silenceTimerRef.current) {
+      window.clearInterval(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  };
 
   const langMap: Record<string, string> = {
     te: "te",
     hi: "hi",
+    marwari: "hi",
+    mewari: "hi",
+    dhundhari: "hi",
+    harauti: "hi",
+    shekhawati: "hi",
+    bagri: "hi",
+    wagdi: "hi",
+    mewati: "hi",
     ta: "ta",
     kn: "kn",
     ml: "ml",
@@ -114,6 +219,7 @@ export function useVoiceInput({
   const stopBrowserSpeech = useCallback(() => {
     const rec = speechRef.current;
     if (!rec) return;
+    clearVad();
     stopRequestedRef.current = true;
     try {
       rec.stop();
@@ -122,10 +228,15 @@ export function useVoiceInput({
       transcriptRef.current = "";
       speechRef.current = null;
       setIsRecording(false);
+      busyRef.current = false;
       onStateChange?.("idle");
-      if (text) onTranscription(text);
+      if (text) {
+        void toDevanagari(text, language).then(onTranscription);
+      } else {
+        onMissed?.();
+      }
     }
-  }, [onStateChange, onTranscription]);
+  }, [language, onMissed, onStateChange, onTranscription]);
 
   const startBrowserSpeech = useCallback(() => {
     const Ctor = speechCtor();
@@ -137,18 +248,45 @@ export function useVoiceInput({
     }
     stopRequestedRef.current = false;
     transcriptRef.current = "";
+    clearVad();
     const rec = new Ctor();
     rec.lang = speechLocale(language);
     rec.continuous = true;
     rec.interimResults = true;
+    const startedAt = Date.now();
+    let lastHeard = Date.now();
     rec.onresult = (event) => {
-      const pieces: string[] = [];
+      const finals: string[] = [];
+      let interim = "";
       for (let i = 0; i < event.results.length; i += 1) {
         const result = event.results[i];
-        if (result.isFinal) pieces.push(result[0].transcript);
+        const piece = result[0]?.transcript || "";
+        if (result.isFinal) finals.push(piece);
+        else interim = piece;
       }
-      transcriptRef.current = pieces.join(" ").trim();
+      transcriptRef.current = [...finals, interim].filter(Boolean).join(" ").trim();
+      if (transcriptRef.current) lastHeard = Date.now();
     };
+    if (silenceMs > 0) {
+      silenceTimerRef.current = window.setInterval(() => {
+        if (Date.now() - lastHeard >= silenceMs && transcriptRef.current) {
+          stopRequestedRef.current = true;
+          try {
+            rec.stop();
+          } catch {
+            /* already stopped */
+          }
+        }
+        if (Date.now() - startedAt >= maxMs) {
+          stopRequestedRef.current = true;
+          try {
+            rec.stop();
+          } catch {
+            /* already stopped */
+          }
+        }
+      }, 200);
+    }
     rec.onerror = (event) => {
       if (event.error === "aborted" || event.error === "no-speech") return;
       stopRequestedRef.current = true;
@@ -159,7 +297,7 @@ export function useVoiceInput({
       );
     };
     rec.onend = () => {
-      if (!stopRequestedRef.current) {
+      if (!stopRequestedRef.current && silenceMs <= 0) {
         try {
           rec.start();
           return;
@@ -167,23 +305,36 @@ export function useVoiceInput({
           /* the browser ended the session */
         }
       }
+      clearVad();
       const text = transcriptRef.current.trim();
       transcriptRef.current = "";
       speechRef.current = null;
       setIsRecording(false);
+      busyRef.current = false;
       onStateChange?.("idle");
-      if (text) onTranscription(text);
+      if (text) {
+        void toDevanagari(text, language).then(onTranscription);
+      } else {
+        onMissed?.();
+      }
     };
     speechRef.current = rec;
     rec.start();
     setIsRecording(true);
     onStateChange?.("recording");
     return true;
-  }, [language, onError, onStateChange, onTranscription]);
+  }, [language, maxMs, onError, onMissed, onStateChange, onTranscription, silenceMs]);
 
   const startCloudRecording = useCallback(async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
       mediaStreamRef.current = stream;
       const mime = recorderMime();
       const mediaRecorder = mime.type
@@ -200,6 +351,7 @@ export function useVoiceInput({
       };
 
       mediaRecorder.onstop = async () => {
+        clearVad();
         mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
 
@@ -208,8 +360,14 @@ export function useVoiceInput({
         });
 
         if (audioBlob.size < 256) {
-          onError?.("Recording was empty. Hold the mic, speak, then tap stop.");
+          onError?.(
+            silenceMs > 0
+              ? "I did not catch that. Please speak again."
+              : "Recording was empty. Hold the mic, speak, then tap stop.",
+          );
+          busyRef.current = false;
           onStateChange?.("idle");
+          onMissed?.();
           return;
         }
 
@@ -218,8 +376,16 @@ export function useVoiceInput({
         let handedToBrowser = false;
 
         try {
+          let upload = audioBlob;
+          let filename = `recording.${mime.ext}`;
+          try {
+            upload = await toMonoWav(audioBlob);
+            filename = "recording.wav";
+          } catch {
+            upload = audioBlob;
+          }
           const formData = new FormData();
-          formData.append("file", audioBlob, `recording.${mime.ext}`);
+          formData.append("file", upload, filename);
           formData.append("language", langMap[language] || language);
 
           const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -248,11 +414,11 @@ export function useVoiceInput({
           }
 
           const data = await response.json();
-          const text = data.text || data.translated_text;
+          const text = (data.text || data.translated_text || "").trim();
           if (!text) {
             throw new Error("No speech was recognised. Try again.");
           }
-          onTranscription(text);
+          onTranscription(await toDevanagari(text, language));
         } catch (error) {
           console.error("Transcription error:", error);
           const message =
@@ -260,51 +426,127 @@ export function useVoiceInput({
               ? error.message
               : "Failed to transcribe audio. Please try again.";
           onError?.(message);
+          onMissed?.();
         } finally {
           setIsProcessing(false);
-          if (!handedToBrowser) onStateChange?.("idle");
+          if (!handedToBrowser) {
+            busyRef.current = false;
+            onStateChange?.("idle");
+          }
         }
       };
 
-      mediaRecorder.start(200);
+      mediaRecorder.start(250);
       setIsRecording(true);
       onStateChange?.("recording");
+
+      if (silenceMs > 0) {
+        const audioContext = new AudioContext();
+        await audioContext.resume();
+        const source = audioContext.createMediaStreamSource(stream);
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        const samples = new Uint8Array(analyser.fftSize);
+        const startedAt = Date.now();
+        const ignoreUntil = startedAt + 450;
+        let noise = 0.018;
+        let noiseFrames = 0;
+        let speechMs = 0;
+        let heard = false;
+        let lastLoud = Date.now();
+        let frame = 0;
+        const poll = () => {
+          analyser.getByteTimeDomainData(samples);
+          const rms = pcmRms(samples);
+          const now = Date.now();
+          if (now < ignoreUntil) {
+            noise = noise * 0.85 + rms * 0.15;
+            frame = window.requestAnimationFrame(poll);
+            return;
+          }
+          if (noiseFrames < 18) {
+            noise = Math.max(0.01, (noise * noiseFrames + rms) / (noiseFrames + 1));
+            noiseFrames += 1;
+          }
+          const gate = Math.max(0.02, noise * 2.6);
+          if (rms > gate) {
+            speechMs += 16;
+            lastLoud = now;
+            if (speechMs >= 240) heard = true;
+          }
+          if (heard && now - lastLoud >= silenceMs) {
+            if (mediaRecorder.state !== "inactive") mediaRecorder.stop();
+            return;
+          }
+          if (now - startedAt >= maxMs) {
+            if (mediaRecorder.state !== "inactive") mediaRecorder.stop();
+            return;
+          }
+          frame = window.requestAnimationFrame(poll);
+        };
+        frame = window.requestAnimationFrame(poll);
+        vadCleanupRef.current = () => {
+          window.cancelAnimationFrame(frame);
+          void audioContext.close();
+        };
+      }
     } catch (error) {
       console.error("Failed to start recording:", error);
+      busyRef.current = false;
       onError?.("Failed to access microphone. Please check permissions.");
       onStateChange?.("idle");
     }
-  }, [language, endpoint, onTranscription, onError, onStateChange, startBrowserSpeech]);
+  }, [
+    language,
+    endpoint,
+    onTranscription,
+    onError,
+    onMissed,
+    onStateChange,
+    startBrowserSpeech,
+    silenceMs,
+    maxMs,
+  ]);
 
   const startRecording = useCallback(async () => {
-    if (engine === "browser") {
-      if (!startBrowserSpeech()) {
-        await startCloudRecording();
-      }
-      return;
-    }
+    if (busyRef.current) return;
+    busyRef.current = true;
     try {
-      const response = await fetch(`${API_BASE_URL}/voice/status`);
-      if (response.ok) {
-        const data = await response.json();
-        if (!data.cloud) {
-          if (!startBrowserSpeech()) await startCloudRecording();
-          return;
+      if (engine === "browser") {
+        if (!startBrowserSpeech()) {
+          await startCloudRecording();
         }
+        return;
       }
+      try {
+        const response = await fetch(`${API_BASE_URL}/voice/status`);
+        if (response.ok) {
+          const data = await response.json();
+          if (!data.cloud) {
+            if (!startBrowserSpeech()) await startCloudRecording();
+            return;
+          }
+        }
+      } catch {
+        if (startBrowserSpeech()) return;
+      }
+      await startCloudRecording();
     } catch {
-      if (startBrowserSpeech()) return;
+      busyRef.current = false;
     }
-    await startCloudRecording();
   }, [engine, startBrowserSpeech, startCloudRecording]);
 
   const stopRecording = useCallback(() => {
+    clearVad();
     if (speechRef.current) {
       stopBrowserSpeech();
       return;
     }
     if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
+      if (mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
       setIsRecording(false);
       onStateChange?.("transcribing");
     }

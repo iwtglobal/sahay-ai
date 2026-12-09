@@ -42,20 +42,20 @@ PROFILE_KEYS = (
 
 NEXT_QUESTION = {
     "en": {
-        "name": "What is your full name?",
-        "mobile": "What is your 10-digit mobile number?",
-        "age": "How old are you?",
-        "income": "What is your yearly household income, in rupees?",
-        "occupation": "What work do you do? For example, farmer, student, or shopkeeper.",
-        "location": "Which district are you in? Jaipur, Jodhpur, Udaipur, or another place in Rajasthan is fine.",
+        "name": "Please tell me your full name.",
+        "mobile": "Please tell me your ten digit mobile number.",
+        "age": "Please tell me how old you are.",
+        "income": "Please tell me your yearly household income in rupees.",
+        "occupation": "What work do you do? For example, you can say farmer, student, or shopkeeper.",
+        "location": "Which district do you live in? Jaipur, Jodhpur, Udaipur, or any other place in Rajasthan is fine.",
     },
     "hi": {
-        "name": "आपका पूरा नाम क्या है?",
-        "mobile": "आपका दस अंकों का मोबाइल नंबर क्या है?",
-        "age": "आपकी उम्र कितनी है?",
-        "income": "आपके घर की सालाना आय कितने रुपये है?",
-        "occupation": "आप क्या काम करते हैं? जैसे किसान, छात्र, या दुकानदार।",
-        "location": "आप किस जिले में रहते हैं? जयपुर, जोधपुर, उदयपुर, या राजस्थान की कोई और जगह बताएं।",
+        "name": "कृपया अपना पूरा नाम बताइए।",
+        "mobile": "कृपया अपना दस अंकों का मोबाइल नंबर बताइए।",
+        "age": "अब बताइए, आपकी उम्र कितने साल की है?",
+        "income": "अब बताइए, आपके घर की सालाना आय कितने रुपये है?",
+        "occupation": "आप क्या काम करते हैं? जैसे किसान, विद्यार्थी, या दुकानदार।",
+        "location": "आप राजस्थान के किस जिले में रहते हैं? जयपुर, जोधपुर, उदयपुर, या कोई और जगह बताइए।",
     },
 }
 
@@ -88,6 +88,74 @@ HANDOFF_LINE = {
         "यह चैट ई-मित्र या एसएसओ में साइन इन नहीं करता।"
     ),
 }
+
+
+def _first_sentence(text: str) -> str:
+    cleaned = re.sub(r"https?://\S+", "", text or "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    parts = re.split(r"(?<=[।.!?])\s+", cleaned)
+    for part in parts:
+        if re.search(r"[\w\u0900-\u097F]", part):
+            return part.strip()
+    return cleaned
+
+
+def _voice_prompt(
+    language: str,
+    stage: str,
+    missing: Optional[str],
+    response: str,
+    hits: List[Dict[str, Any]],
+) -> str:
+    lang = _reply_language(language)
+    if stage == "collect_profile" and missing:
+        return NEXT_QUESTION[lang][missing]
+    if stage in {"application_checklist", "handoff"}:
+        return _first_sentence(response)
+    if hits:
+        meta = hits[0].get("metadata") or {}
+        scheme = hits[0].get("scheme") or {}
+        name = str(
+            (scheme.get("name_hindi") if lang == "hi" else None)
+            or meta.get("scheme_name")
+            or scheme.get("name")
+            or ""
+        ).strip()
+        if lang == "hi":
+            if name:
+                return f"मैंने {name} सहित कुछ योजनाएँ स्क्रीन पर लिखी हैं। किसी एक का नाम बोलिए।"
+            return "मैंने कुछ योजनाएँ स्क्रीन पर लिखी हैं। किसी एक का नाम बोलिए।"
+        if name:
+            return f"I have listed schemes including {name}. Say a name if you want details."
+        return "I have listed a few schemes on the screen. Say a name if you want details."
+    return _first_sentence(response)
+
+
+def _spoken_ack(lang: str, profile: Dict[str, Any]) -> str:
+    name = str(profile.get("full_name") or "").strip()
+    age = profile.get("age")
+    has_mobile = bool(str(profile.get("mobile") or "").strip())
+    if lang == "hi":
+        parts: List[str] = []
+        if name and has_mobile:
+            parts.append(f"जी {name} जी, आपका नाम और मोबाइल नंबर मिल गया है।")
+        elif name:
+            parts.append(f"जी {name} जी, आपका नाम मिल गया है।")
+        elif has_mobile:
+            parts.append("जी, आपका मोबाइल नंबर मिल गया है।")
+        if age not in (None, ""):
+            parts.append(f"आपकी उम्र {age} साल है।")
+        return " ".join(parts)
+    parts = []
+    if name and has_mobile:
+        parts.append(f"Thank you, {name}. I have your name and mobile number.")
+    elif name:
+        parts.append(f"Thank you, {name}. I have your name.")
+    elif has_mobile:
+        parts.append("Thank you. I have your mobile number.")
+    if age not in (None, ""):
+        parts.append(f"You are {age} years old.")
+    return " ".join(parts)
 
 
 def next_missing(profile: Dict[str, Any]) -> Optional[str]:
@@ -246,6 +314,7 @@ class AgentOrchestrator:
     def _system_prompt(self, language: str) -> str:
         language_name = LANGUAGE_NAMES.get(language, "English")
         return f"""You are RAJSAARTHI AI, a public-scheme guide for Indian citizens.
+You speak like a calm, polite woman helping someone at a public counter.
 
 Rules:
 - Use ONLY the scheme records in the user message. Do not invent amounts, dates, deadlines, or eligibility rules.
@@ -255,6 +324,8 @@ Rules:
 - Do not start with a greeting unless the user greeted you.
 - Never claim you have submitted an application or checked a live government database.
 - Respond in {language_name}. Keep official scheme names in their common English form.
+- Write complete spoken sentences. Do not use labels, colons, or comma-separated fact lists.
+- In Hindi, write natural Devanagari. Do not mix English except scheme names.
 - Do not use em dashes. Use commas, periods, or a hyphen.
 """
 
@@ -475,6 +546,8 @@ Write the answer now."""
                     language,
                 )
 
+            spoken = _voice_prompt(language, stage, missing, response, hits)
+
             self.memory.add_message(
                 session_id,
                 "assistant",
@@ -505,6 +578,7 @@ Write the answer now."""
                 "retrieval_count": len(hits),
                 "user_profile": merged_profile,
                 "guide_stage": stage,
+                "spoken_text": spoken,
             }
         except Exception as exc:
             logger.error("Query processing error: %s", exc, exc_info=True)
@@ -595,31 +669,12 @@ Write the answer now."""
     ) -> str:
         lang = _reply_language(language)
         question = NEXT_QUESTION[lang][missing]
-        known: List[str] = []
-        if profile.get("full_name"):
-            known.append(str(profile["full_name"]))
-        if profile.get("mobile"):
-            mobile = str(profile["mobile"])
-            known.append(mobile[-4:].rjust(len(mobile), "•") if len(mobile) >= 4 else mobile)
-        if profile.get("age") not in (None, ""):
-            known.append(f"{profile['age']}" + (" साल" if lang == "hi" else " years"))
-        if profile.get("occupation"):
-            known.append(str(profile.get("occupation_note") or profile["occupation"]))
-        if profile.get("income") not in (None, ""):
-            known.append(f"₹{profile['income']}")
-        place = profile.get("district") or profile.get("state")
-        if place:
-            known.append(str(place))
-        recap = ", ".join(known)
+        ack = _spoken_ack(lang, profile)
         if hits:
             body = self._template_response("", hits, intent_info.get("intent") or "")
             return f"{body}\n\n{question}"
-        if lang == "hi":
-            if recap:
-                return f"समझ गया: {recap}। {question}"
-            return question
-        if recap:
-            return f"I have this: {recap}. {question}"
+        if ack:
+            return f"{ack} {question}"
         return question
 
     def _checklist_reply(self, language: str, hits: List[Dict[str, Any]], stage: str) -> str:

@@ -570,6 +570,49 @@ textarea {
   animation: orb-pulse 1.6s var(--ease-out) infinite;
 }
 
+.voice-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0 1.25rem;
+}
+
+.voice-stage-orb {
+  width: 5.5rem;
+  height: 5.5rem;
+  min-width: 5.5rem;
+  min-height: 5.5rem;
+  flex-basis: 5.5rem;
+  border-radius: 999px;
+  font-size: 0;
+}
+
+.voice-stage-orb svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.voice-lang {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.voice-lang button {
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  padding: 0 0.9rem;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.voice-lang button[aria-pressed="true"] {
+  background: var(--cta);
+  color: var(--cta-fg);
+  border-color: transparent;
+}
+
 @keyframes orb-pulse {
   0%,
   100% {
